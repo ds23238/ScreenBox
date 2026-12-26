@@ -1,0 +1,40 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UI Framework (MIT) -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageVersion Include="FluentAvaloniaUI" Version="3.1.0" />
+
+    <!-- Media Playback (LGPL-2.1-or-later, GPL-3.0 compatible) -->
+    <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
+    <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+
+    <!-- Metadata & Imaging (MIT - avoids LGPL-2.1-only TagLibSharp & SixLabors Split License) -->
+    <PackageVersion Include="z440.atl.core" Version="8.1.0" />
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+
+    <!-- Linux D-Bus Integration (MIT) -->
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+
+    <!-- MVVM & Diagnostics (MIT) -->
+    <PackageVersion Include="CommunityToolkit.Diagnostics" Version="8.4.2" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+
+    <!-- DI, Logging & Data Access (MIT) -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.1" />
+
+    <!-- Testing (MIT) -->
+    <PackageVersion Include="TUnit" Version="1.95.10" />
+  </ItemGroup>
+</Project>

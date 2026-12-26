@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Screenbox.Core/Screenbox.Core.csproj" />
+  <Project Path="Screenbox.Platform/Screenbox.Platform.csproj" />
+  <Project Path="Screenbox.VideoView/Screenbox.VideoView.csproj" />
+  <Project Path="Screenbox.UI/Screenbox.UI.csproj" />
+  <Project Path="Screenbox.App/Screenbox.App.csproj" />
+  <Project Path="Screenbox.Core.Tests/Screenbox.Core.Tests.csproj" />
+</Solution>

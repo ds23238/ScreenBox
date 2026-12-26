@@ -1,0 +1,14 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <Copyright>Copyright © 2023-2026 Tung Huynh and Contributors</Copyright>
+    <NoWarn>$(NoWarn);CA1848;CA1873;CA2007;CA1031</NoWarn>
+  </PropertyGroup>
+
+</Project>
