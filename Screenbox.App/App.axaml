@@ -1,0 +1,63 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fa="using:FluentAvalonia.Styling"
+             xmlns:helpers="using:Screenbox.UI.Helpers"
+             x:Class="Screenbox.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Screenbox/Styles/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <helpers:BytesToBitmapConverter x:Key="BytesToBitmapConverter" />
+      <helpers:DurationConverter x:Key="DurationConverter" />
+      <helpers:NotNullOrEmptyConverter x:Key="NotNullOrEmptyConverter" />
+      <helpers:PlayPauseGlyphConverter x:Key="PlayPauseGlyphConverter" />
+      <helpers:RepeatGlyphConverter x:Key="RepeatGlyphConverter" />
+      <helpers:ShuffleGlyphConverter x:Key="ShuffleGlyphConverter" />
+      <helpers:MediaTypeGlyphConverter x:Key="MediaTypeGlyphConverter" />
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <fa:FluentAvaloniaTheme PreferUserAccentColor="True" />
+    <Style Selector="Button.transport">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+    </Style>
+    <Style Selector="Button.transport:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.player-overlay">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="MinWidth" Value="38" />
+      <Setter Property="MinHeight" Value="38" />
+    </Style>
+    <Style Selector="Button.player-overlay:pointerover">
+      <Setter Property="Background" Value="#33FFFFFF" />
+    </Style>
+    <Style Selector="Button.titlebar-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.titlebar-btn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.titlebar-close:pointerover">
+      <Setter Property="Background" Value="#E81123" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+  </Application.Styles>
+</Application>

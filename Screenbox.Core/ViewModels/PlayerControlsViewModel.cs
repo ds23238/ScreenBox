@@ -70,6 +70,18 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
     public string DurationText => FilesHelpers.FormatDuration(Duration);
     public string TimeSummaryText => $"{TimeElapsedText} / {DurationText}";
 
+    partial void OnPositionChanged(TimeSpan value)
+    {
+        OnPropertyChanged(nameof(TimeElapsedText));
+        OnPropertyChanged(nameof(TimeSummaryText));
+    }
+
+    partial void OnDurationChanged(TimeSpan value)
+    {
+        OnPropertyChanged(nameof(DurationText));
+        OnPropertyChanged(nameof(TimeSummaryText));
+    }
+
     public PlayerControlsViewModel(
         PlayQueueCoordinator queue,
         PlayerContext playerContext,

@@ -44,13 +44,9 @@ public sealed class PlayerService : IPlayerService
         [
             "--no-video-title-show",
             "--no-osd",
-            "--verbose=1"
+            "--verbose=0",
+            "--avcodec-hw=none"
         ];
-
-        if (!_settings.EnableHardwareDecoding)
-        {
-            args.Add("--avcodec-hw=none");
-        }
 
         if (!string.IsNullOrWhiteSpace(_settings.GlobalVlcArguments))
         {
@@ -64,39 +60,6 @@ public sealed class PlayerService : IPlayerService
 
         _logger.LogInformation("Initializing LibVLC with options: {Options}", string.Join(' ', args));
         LibVLC libVlc = new(args.ToArray());
-
-        libVlc.SetDialogHandlers(
-            (title, text) =>
-            {
-                WeakReferenceMessenger.Default.Send(new NotificationMessage(
-                    title ?? "Playback error",
-                    text,
-                    NotificationLevel.Error));
-                return Task.CompletedTask;
-            },
-            (dialog, title, text, username, askStore, token) =>
-            {
-                WeakReferenceMessenger.Default.Send(new RequestLoginDialogMessage(
-                    title ?? "Authentication required",
-                    text ?? string.Empty,
-                    username ?? string.Empty,
-                    (u, p, store) =>
-                    {
-                        if (u is not null && p is not null)
-                            dialog.PostLogin(u, p, store);
-                        else
-                            dialog.Dismiss();
-                    }));
-                return Task.CompletedTask;
-            },
-            (dialog, title, text, questionType, cancelText, firstText, secondText, token) =>
-            {
-                dialog.Dismiss();
-                return Task.CompletedTask;
-            },
-            (_, _, _, _, _, _, _) => Task.CompletedTask,
-            (_, _, _) => Task.CompletedTask);
-
         return new VlcMediaPlayer(libVlc);
     }
 

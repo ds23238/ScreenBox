@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sbui="using:Screenbox.UI.Controls"
+             xmlns:vm="using:Screenbox.Core.ViewModels"
+             x:Class="Screenbox.App.Views.SearchResultPage"
+             x:DataType="vm:LibraryPagesViewModel">
+  <ScrollViewer Padding="32,20,32,140">
+    <StackPanel Spacing="22">
+      <TextBlock Text="Search results" FontSize="30" FontWeight="Bold" />
+      <TextBlock Text="{Binding SearchQuery, StringFormat='Showing results for &quot;{0}&quot;'}" Opacity="0.72" />
+
+      <StackPanel Spacing="10" IsVisible="{Binding SearchSongs.Count}">
+        <TextBlock Text="Songs" FontSize="20" FontWeight="SemiBold" />
+        <ItemsControl ItemsSource="{Binding SearchSongs}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MediaViewModel">
+              <Button Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Padding="8,6" Click="OnMediaClick" Tag="{Binding}">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Caption}" FontSize="12" Opacity="0.65" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Spacing="10" IsVisible="{Binding SearchVideos.Count}">
+        <TextBlock Text="Videos" FontSize="20" FontWeight="SemiBold" />
+        <ItemsControl ItemsSource="{Binding SearchVideos}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MediaViewModel">
+              <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,18,18" Click="OnMediaClick" Tag="{Binding}">
+                <sbui:MediaCard Title="{Binding Title}" Subtitle="{Binding DurationText}" ThumbnailBytes="{Binding ThumbnailBytes}" PlaceholderIcon="&#xE8B2;" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

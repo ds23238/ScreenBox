@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screenbox
+GenericName=Media Player
+Comment=Modern cross-platform media player powered by LibVLC and Avalonia
+Exec=screenbox %U
+Icon=screenbox
+Terminal=false
+Categories=AudioVideo;Player;Video;Audio;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/ogg;audio/mpeg;audio/flac;audio/ogg;audio/mp4;audio/wav;audio/x-opus+ogg;audio/x-mpegurl;application/x-mpegurl;
+StartupWMClass=Screenbox

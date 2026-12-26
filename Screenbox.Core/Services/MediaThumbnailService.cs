@@ -80,6 +80,9 @@ public sealed class MediaThumbnailService : IMediaThumbnailService
 
                 if (FilesHelpers.IsSupportedAudio(fileSource.FileType))
                 {
+                    if (new FileInfo(fileSource.Path).Length == 0)
+                        return FindFolderCover(fileSource.Path);
+
                     Track track = new(fileSource.Path);
                     byte[]? cover = track.EmbeddedPictures?.FirstOrDefault()?.PictureData;
                     if (cover is { Length: > 0 })

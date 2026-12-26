@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sbui="using:Screenbox.UI.Controls"
+             xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:models="using:Screenbox.Core.Models"
+             x:Class="Screenbox.App.Views.VideosPage"
+             x:DataType="vm:LibraryPagesViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="32,20,32,0">
+    <TextBlock Grid.Row="0" Text="Videos" FontSize="30" FontWeight="Bold" Margin="0,0,0,14" />
+
+    <TabControl Grid.Row="1">
+      <TabItem Header="All videos">
+        <ScrollViewer Margin="0,12,0,120">
+          <Panel>
+            <ItemsControl ItemsSource="{Binding Library.Videos}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MediaViewModel">
+                  <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,18,22" CornerRadius="8" Click="OnVideoClick" Tag="{Binding}">
+                    <sbui:MediaCard Title="{Binding Title}" Subtitle="{Binding DurationText}" ThumbnailBytes="{Binding ThumbnailBytes}" PlaceholderIcon="&#xE8B2;" IsMediaActive="{Binding IsMediaActive}" IsPlaying="{Binding IsPlaying}" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <sbui:ContentUnavailableView Glyph="&#xE8B2;" Title="No videos found" Description="Add a video folder in Settings or open video files directly." IsVisible="{Binding !Library.Videos.Count}" />
+          </Panel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Folders">
+        <Grid RowDefinitions="Auto,*" Margin="0,12,0,120" RowSpacing="10">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding NavigateParentFolderCommand}" ToolTip.Tip="Parent folder">
+              <PathIcon Data="{StaticResource IconUp}" Width="14" Height="14" />
+            </Button>
+            <TextBlock Text="{Binding CurrentFolderPath}" VerticalAlignment="Center" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+
+          <ListBox Grid.Row="1" ItemsSource="{Binding FolderItems}" Background="Transparent" DoubleTapped="OnFolderItemDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="models:StorageItemInfo">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="6,4">
+                  <TextBlock Grid.Column="0" FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE8B7;" FontSize="18" Opacity="0.7" IsVisible="{Binding IsDirectory}" />
+                  <TextBlock Grid.Column="0" FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE8B2;" FontSize="18" Opacity="0.7" IsVisible="{Binding !IsDirectory}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

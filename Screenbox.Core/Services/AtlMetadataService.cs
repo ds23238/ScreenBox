@@ -35,6 +35,8 @@ public sealed class AtlMetadataService : ISourceMetadataService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 FileInfo fi = new(fileSource.Path);
+                if (fi.Length == 0)
+                    return null;
                 MediaPlaybackType mediaType = FilesHelpers.GetMediaTypeForExtension(fileSource.FileType);
 
                 Track track = new(fileSource.Path);

@@ -129,8 +129,8 @@ public sealed class VideoView : Control, IDisposable
         if (_attachedPlayer is null) return;
         try
         {
-            _attachedPlayer.SetVideoCallbacks(null, null, null);
-            _attachedPlayer.SetVideoFormatCallbacks(null, null);
+            _attachedPlayer.SetVideoCallbacks(null!, null!, null!);
+            _attachedPlayer.SetVideoFormatCallbacks(null!, null!);
         }
         catch
         {
@@ -141,14 +141,16 @@ public sealed class VideoView : Control, IDisposable
 
     private uint VideoFormatCallback(ref IntPtr opaque, IntPtr chroma, ref uint width, ref uint height, ref uint pitches, ref uint lines)
     {
-        // Request 32-bit BGRA (matches Avalonia WriteableBitmap PixelFormat.Bgra8888)
-        byte[] bgra = [(byte)'B', (byte)'G', (byte)'R', (byte)'A'];
-        Marshal.Copy(bgra, 0, chroma, 4);
+        // Standard LibVLC 32-bit RGB chroma (B, G, R, X/A on little-endian -> matches Avalonia Bgra8888)
+        byte[] rv32 = [(byte)'R', (byte)'V', (byte)'3', (byte)'2'];
+        Marshal.Copy(rv32, 0, chroma, 4);
 
-        uint w = Math.Max(1, width);
-        uint h = Math.Max(1, height);
+        uint w = Math.Max(1, Math.Min(width, 8192));
+        uint h = Math.Max(1, Math.Min(height, 8192));
         uint pitch = (w * 4 + 31) & ~31u;
 
+        width = w;
+        height = h;
         pitches = pitch;
         lines = h;
 

@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sbui="using:Screenbox.UI.Controls"
+             xmlns:vm="using:Screenbox.Core.ViewModels"
+             x:Class="Screenbox.App.Views.MusicPage"
+             x:DataType="vm:LibraryPagesViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="32,20,32,0">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,14">
+      <TextBlock Grid.Column="0" Text="Music" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Play all" Command="{Binding PlayAllSongsCommand}" Padding="14,7" />
+      <Button Grid.Column="2" Content="Shuffle all" Command="{Binding ShuffleAllSongsCommand}" Padding="14,7" />
+    </Grid>
+
+    <TabControl Grid.Row="1">
+      <TabItem Header="Songs">
+        <Grid Margin="0,12,0,120">
+          <ListBox ItemsSource="{Binding Library.Songs}" Background="Transparent" DoubleTapped="OnSongDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:MediaViewModel">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14" Margin="6,4">
+                  <TextBlock Grid.Column="0" FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE8D6;" FontSize="18" Opacity="0.6" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Caption}" FontSize="12" Opacity="0.68" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding Year}" Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding DurationText}" Opacity="0.7" FontSize="12.5" VerticalAlignment="Center" Width="54" TextAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <sbui:ContentUnavailableView Glyph="&#xE8D6;" Title="No songs found" Description="Add a music folder in Settings or open audio files directly." IsVisible="{Binding !Library.Songs.Count}" />
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="Albums">
+        <ScrollViewer Margin="0,12,0,120">
+          <Panel>
+            <ItemsControl ItemsSource="{Binding Library.Albums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AlbumViewModel">
+                  <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,18,22" CornerRadius="8" Click="OnAlbumClick" Tag="{Binding}">
+                    <sbui:MediaCard Title="{Binding Name}" Subtitle="{Binding Caption}" ThumbnailBytes="{Binding ThumbnailBytes}" PlaceholderIcon="&#xE93C;" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <sbui:ContentUnavailableView Glyph="&#xE93C;" Title="No albums found" IsVisible="{Binding !Library.Albums.Count}" />
+          </Panel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Artists">
+        <ScrollViewer Margin="0,12,0,120">
+          <Panel>
+            <ItemsControl ItemsSource="{Binding Library.Artists}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ArtistViewModel">
+                  <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,18,22" CornerRadius="8" Click="OnArtistClick" Tag="{Binding}">
+                    <sbui:MediaCard Title="{Binding Name}" Subtitle="{Binding Caption}" ThumbnailBytes="{Binding ThumbnailBytes}" PlaceholderIcon="&#xE77B;" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <sbui:ContentUnavailableView Glyph="&#xE77B;" Title="No artists found" IsVisible="{Binding !Library.Artists.Count}" />
+          </Panel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>
