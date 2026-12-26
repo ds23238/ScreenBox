@@ -118,6 +118,10 @@ jobs:
           if (Test-Path dist/screenbox-win-x64/libvlc) {
             Get-ChildItem dist/screenbox-win-x64/libvlc -Directory | Where-Object { $_.Name -ne 'win-x64' } | Remove-Item -Recurse -Force
           }
+          if (-not (Test-Path dist/screenbox-win-x64/libvlc/win-x64/libvlc.dll)) { throw "Missing libvlc.dll in standard build" }
+          if (-not (Test-Path dist/screenbox-win-x64/libvlc/win-x64/libvlccore.dll)) { throw "Missing libvlccore.dll in standard build" }
+          $plugins = (Get-ChildItem dist/screenbox-win-x64/libvlc/win-x64/plugins -Recurse -Filter "*.dll" -ErrorAction SilentlyContinue).Count
+          if ($plugins -lt 100) { throw "Expected >=100 LibVLC plugins in standard build, found $plugins" }
           Copy-Item LICENSE, NOTICE.md -Destination dist/screenbox-win-x64/
           Compress-Archive -Path dist/screenbox-win-x64 -DestinationPath screenbox-win-x64.zip -Force
 
@@ -144,6 +148,10 @@ jobs:
           if (Test-Path dist/screenbox-win-x64-singlefile/libvlc) {
             Get-ChildItem dist/screenbox-win-x64-singlefile/libvlc -Directory | Where-Object { $_.Name -ne 'win-x64' } | Remove-Item -Recurse -Force
           }
+          if (-not (Test-Path dist/screenbox-win-x64-singlefile/libvlc/win-x64/libvlc.dll)) { throw "Missing libvlc.dll in single-file build" }
+          if (-not (Test-Path dist/screenbox-win-x64-singlefile/libvlc/win-x64/libvlccore.dll)) { throw "Missing libvlccore.dll in single-file build" }
+          $plugins = (Get-ChildItem dist/screenbox-win-x64-singlefile/libvlc/win-x64/plugins -Recurse -Filter "*.dll" -ErrorAction SilentlyContinue).Count
+          if ($plugins -lt 100) { throw "Expected >=100 LibVLC plugins in single-file build, found $plugins" }
           Copy-Item LICENSE, NOTICE.md -Destination dist/screenbox-win-x64-singlefile/
           Compress-Archive -Path dist/screenbox-win-x64-singlefile -DestinationPath screenbox-win-x64-singlefile.zip -Force
 

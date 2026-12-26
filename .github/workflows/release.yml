@@ -157,6 +157,10 @@ jobs:
           if (Test-Path "$outDir/libvlc") {
             Get-ChildItem "$outDir/libvlc" -Directory | Where-Object { $_.Name -ne $rid } | Remove-Item -Recurse -Force
           }
+          if (-not (Test-Path "$outDir/libvlc/$rid/libvlc.dll")) { throw "Missing libvlc.dll in $outDir/libvlc/$rid" }
+          if (-not (Test-Path "$outDir/libvlc/$rid/libvlccore.dll")) { throw "Missing libvlccore.dll in $outDir/libvlc/$rid" }
+          $plugins = (Get-ChildItem "$outDir/libvlc/$rid/plugins" -Recurse -Filter "*.dll" -ErrorAction SilentlyContinue).Count
+          if ($plugins -lt 100) { throw "Expected >=100 LibVLC plugins in $outDir/libvlc/$rid/plugins, found $plugins" }
           Copy-Item LICENSE, NOTICE.md -Destination $outDir
           Compress-Archive -Path $outDir -DestinationPath "release-assets/screenbox-$tag-$rid.zip" -Force
 
@@ -176,6 +180,10 @@ jobs:
           if (Test-Path "$outDirSf/libvlc") {
             Get-ChildItem "$outDirSf/libvlc" -Directory | Where-Object { $_.Name -ne $rid } | Remove-Item -Recurse -Force
           }
+          if (-not (Test-Path "$outDirSf/libvlc/$rid/libvlc.dll")) { throw "Missing libvlc.dll in $outDirSf/libvlc/$rid" }
+          if (-not (Test-Path "$outDirSf/libvlc/$rid/libvlccore.dll")) { throw "Missing libvlccore.dll in $outDirSf/libvlc/$rid" }
+          $plugins = (Get-ChildItem "$outDirSf/libvlc/$rid/plugins" -Recurse -Filter "*.dll" -ErrorAction SilentlyContinue).Count
+          if ($plugins -lt 100) { throw "Expected >=100 LibVLC plugins in $outDirSf/libvlc/$rid/plugins, found $plugins" }
           Copy-Item LICENSE, NOTICE.md -Destination $outDirSf
           Compress-Archive -Path $outDirSf -DestinationPath "release-assets/screenbox-$tag-$rid-singlefile.zip" -Force
 
