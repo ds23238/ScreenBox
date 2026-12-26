@@ -1,0 +1,101 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Build & Test (Linux x64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install native media dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libvlc-dev libvlc5 vlc-plugin-base vlc-plugin-video-output \
+            vlc-plugin-access-extra ffmpeg
+
+      - name: Restore
+        run: dotnet restore Screenbox.slnx
+
+      - name: Build
+        run: dotnet build Screenbox.slnx -c Release --no-restore
+
+      - name: Run tests
+        run: dotnet test --project Screenbox.Core.Tests/Screenbox.Core.Tests.csproj -c Release --no-build
+
+      - name: Publish Linux x64 (self-contained)
+        run: |
+          dotnet publish Screenbox.App/Screenbox.App.csproj \
+            -c Release \
+            -r linux-x64 \
+            --self-contained true \
+            -o dist/screenbox-linux-x64
+          cp packaging/linux/screenbox.desktop dist/screenbox-linux-x64/
+          cp Screenbox.App/Assets/AppIcon.png dist/screenbox-linux-x64/screenbox.png
+          cp LICENSE NOTICE.md dist/screenbox-linux-x64/
+          tar -C dist -czf screenbox-linux-x64.tar.gz screenbox-linux-x64
+
+      - name: Upload Linux x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenbox-linux-x64
+          path: screenbox-linux-x64.tar.gz
+          retention-days: 14
+
+  build-windows:
+    name: Build (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Screenbox.slnx
+
+      - name: Build
+        run: dotnet build Screenbox.slnx -c Release --no-restore
+
+      - name: Publish Windows x64 (self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish Screenbox.App/Screenbox.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -o dist/screenbox-win-x64
+          Copy-Item LICENSE, NOTICE.md -Destination dist/screenbox-win-x64/
+          Compress-Archive -Path dist/screenbox-win-x64 -DestinationPath screenbox-win-x64.zip -Force
+
+      - name: Upload Windows x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenbox-win-x64
+          path: screenbox-win-x64.zip
+          retention-days: 14
