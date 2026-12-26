@@ -306,6 +306,119 @@ public class CoreServicesTests
         await Assert.That(CharacterGroupingHelper.GetGroupKey("42")).IsEqualTo("#");
     }
 
+    [Test]
+    public async Task ChapterHelper_Sanitizes_Sorts_And_Computes_Durations()
+    {
+        var raw = new[]
+        {
+            new ChapterCue("Outro", TimeSpan.FromSeconds(45), TimeSpan.Zero),
+            new ChapterCue("", TimeSpan.FromSeconds(0), TimeSpan.FromSeconds(30)), // overlaps next at 20s
+            new ChapterCue("Main", TimeSpan.FromSeconds(20), TimeSpan.Zero),
+            new ChapterCue("OutOfBounds", TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(5)),
+            new ChapterCue("Negative", TimeSpan.FromSeconds(-5), TimeSpan.FromSeconds(5))
+        };
+
+        var sanitized = ChapterHelper.Sanitize(raw, TimeSpan.FromSeconds(60));
+        await Assert.That(sanitized.Count).IsEqualTo(3);
+        await Assert.That(sanitized[0].Title).IsEqualTo("Chapter 1");
+        await Assert.That(sanitized[0].StartTime).IsEqualTo(TimeSpan.FromSeconds(0));
+        await Assert.That(sanitized[0].Duration).IsEqualTo(TimeSpan.FromSeconds(20));
+        await Assert.That(sanitized[1].Title).IsEqualTo("Main");
+        await Assert.That(sanitized[1].Duration).IsEqualTo(TimeSpan.FromSeconds(25));
+        await Assert.That(sanitized[2].Title).IsEqualTo("Outro");
+        await Assert.That(sanitized[2].Duration).IsEqualTo(TimeSpan.FromSeconds(15));
+    }
+
+    [Test]
+    public async Task Flac_CoverArt_Extracted_Via_Atl_Or_Ffmpeg()
+    {
+        string dir = CreateTempDir();
+        try
+        {
+            string coverPath = Path.Combine(dir, "cover.png");
+            CreateTestImage(coverPath, 200, 200, SKColors.DeepSkyBlue);
+            string flacPath = Path.Combine(dir, "track.flac");
+            bool created = RunFfmpeg($"-y -loglevel error -f lavfi -i sine=frequency=440:duration=1 -i \"{coverPath}\" -map 0:0 -map 1:0 -c:a flac -c:v mjpeg -disposition:v:0 attached_pic -metadata title=\"Flac Test\" -metadata artist=\"Tester\" \"{flacPath}\"");
+            await Assert.That(created).IsTrue();
+
+            var meta = new AtlMetadataService(NullLogger<AtlMetadataService>.Instance);
+            var info = await meta.GetMediaInfoAsync(new FileMediaSource(flacPath));
+            await Assert.That(info).IsNotNull();
+            await Assert.That(info!.Music.CoverArt).IsNotNull();
+            await Assert.That(info.Music.CoverArt!.Length).IsGreaterThan(100);
+
+            var thumbs = new MediaThumbnailService(Path.Combine(dir, "thumbs"), NullLogger<MediaThumbnailService>.Instance);
+            var bytes = await thumbs.GetThumbnailBytesAsync(new FileMediaSource(flacPath));
+            await Assert.That(bytes).IsNotNull();
+            await Assert.That(bytes!.Length).IsGreaterThan(100);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public async Task VlcMediaPlayer_Reads_Mkv_Chapters()
+    {
+        string dir = CreateTempDir();
+        try
+        {
+            string metaPath = Path.Combine(dir, "chapters.txt");
+            await File.WriteAllTextAsync(metaPath, """
+                ;FFMETADATA1
+                [CHAPTER]
+                TIMEBASE=1/1000
+                START=0
+                END=2000
+                title=Intro
+                [CHAPTER]
+                TIMEBASE=1/1000
+                START=2000
+                END=4500
+                title=Action
+                [CHAPTER]
+                TIMEBASE=1/1000
+                START=4500
+                END=6000
+                title=Outro
+                """);
+
+            string mkvPath = Path.Combine(dir, "chaptered.mkv");
+            bool created = RunFfmpeg($"-y -loglevel error -f lavfi -i testsrc2=size=320x240:rate=15:duration=6 -i \"{metaPath}\" -map_metadata 1 -map_chapters 1 -c:v libx264 -pix_fmt yuv420p \"{mkvPath}\"");
+            await Assert.That(created).IsTrue();
+
+            var settings = new SettingsContext(new JsonSettingsStorage(Path.Combine(dir, "s.json"), NullLogger<JsonSettingsStorage>.Instance));
+            var playerService = new PlayerService(settings, NullLogger<PlayerService>.Instance);
+            var player = playerService.Initialize(["--aout=dummy", "--vout=dummy"]);
+            try
+            {
+                using var item = playerService.CreatePlaybackItem(player, new FileMediaSource(mkvPath));
+                player.PlaybackItem = item;
+                player.Play();
+
+                for (int i = 0; i < 40 && item.Chapters.Count < 3; i++)
+                {
+                    await Task.Delay(100);
+                }
+
+                await Assert.That(item.Chapters.Count).IsEqualTo(3);
+                await Assert.That(item.Chapters[0].Title).IsEqualTo("Intro");
+                await Assert.That(item.Chapters[1].Title).IsEqualTo("Action");
+                await Assert.That(item.Chapters[2].Title).IsEqualTo("Outro");
+                player.Stop();
+            }
+            finally
+            {
+                playerService.DisposePlayer(player);
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     private static void CreateTestImage(string path, int width, int height, SKColor color)
     {
         using var surface = SKSurface.Create(new SKImageInfo(width, height));

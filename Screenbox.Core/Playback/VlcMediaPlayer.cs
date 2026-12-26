@@ -65,7 +65,10 @@ public sealed class TrackList<T> : ITrackList<T> where T : MediaTrack
 public sealed class VlcPlaybackItem : IPlaybackItem
 {
     private readonly Action<Media>? _disposeMedia;
-    private bool _disposed;
+    private readonly object _sync = new();
+    private int _disposedInt;
+
+    public event EventHandler? ChaptersChanged;
 
     public VlcPlaybackItem(IMediaSource source, Media media, Action<Media>? disposeMedia = null)
     {
@@ -80,6 +83,8 @@ public sealed class VlcPlaybackItem : IPlaybackItem
 
     public IMediaSource Source { get; }
     public Media Media { get; }
+    public bool IsDisposed => System.Threading.Volatile.Read(ref _disposedInt) != 0;
+    internal bool IsAttachedToPlayer { get; set; }
     public TrackList<AudioTrack> AudioTracks { get; }
     public TrackList<VideoTrack> VideoTracks { get; }
     public TrackList<SubtitleTrack> SubtitleTracks { get; }
@@ -88,29 +93,88 @@ public sealed class VlcPlaybackItem : IPlaybackItem
     ITrackList<AudioTrack> IPlaybackItem.AudioTracks => AudioTracks;
     ITrackList<VideoTrack> IPlaybackItem.VideoTracks => VideoTracks;
     ITrackList<SubtitleTrack> IPlaybackItem.SubtitleTracks => SubtitleTracks;
-    IReadOnlyList<ChapterCue> IPlaybackItem.Chapters => ChapterList;
+    IReadOnlyList<ChapterCue> IPlaybackItem.Chapters => SnapshotChapters();
 
-    public bool IsParsed => Media.IsParsed;
+    public bool IsParsed => WithMedia(m => m.IsParsed);
 
-    internal void BindPlayer(MediaPlayer player)
+    internal IReadOnlyList<ChapterCue> SnapshotChapters()
+    {
+        lock (_sync)
+        {
+            return [.. ChapterList];
+        }
+    }
+
+    internal T? WithMedia<T>(Func<Media, T> action)
+    {
+        lock (_sync)
+        {
+            if (_disposedInt != 0) return default;
+            try
+            {
+                return action(Media);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+    }
+
+    internal void BindPlayer(MediaPlayer player, TimeSpan naturalDuration)
     {
         AudioTracks.ReplaceAll(ReadAudioTracks(player), player.AudioTrack);
         VideoTracks.ReplaceAll(ReadVideoTracks(player), player.VideoTrack);
         SubtitleTracks.ReplaceAll(ReadSubtitleTracks(player), player.Spu);
-        RefreshChapters(player);
+        RefreshChapters(player, naturalDuration);
     }
 
-    internal void RefreshChapters(MediaPlayer player)
+    internal void RefreshChapters(MediaPlayer player, TimeSpan naturalDuration)
     {
-        ChapterList.Clear();
-        var chapters = player.FullChapterDescriptions();
-        if (chapters is not { Length: > 0 }) return;
-        foreach (var ch in chapters)
+        if (IsDisposed) return;
+
+        List<LibVLCSharp.Shared.Structures.ChapterDescription> raw = [];
+        try
         {
-            ChapterList.Add(new ChapterCue(
-                string.IsNullOrWhiteSpace(ch.Name) ? $"Chapter {ChapterList.Count + 1}" : ch.Name,
-                TimeSpan.FromMilliseconds(Math.Max(0, ch.TimeOffset)),
-                TimeSpan.FromMilliseconds(Math.Max(0, ch.Duration))));
+            int chapterCount = player.ChapterCount;
+            int titleCount = player.TitleCount;
+            if (chapterCount > 0 && titleCount > 0)
+            {
+                for (int i = 0; i < titleCount; i++)
+                {
+                    var descriptions = player.FullChapterDescriptions(i);
+                    if (descriptions is { Length: > 0 })
+                        raw.AddRange(descriptions);
+                }
+            }
+
+            if (raw.Count == 0)
+            {
+                var descriptions = player.FullChapterDescriptions();
+                if (descriptions is { Length: > 0 })
+                    raw.AddRange(descriptions);
+            }
+        }
+        catch
+        {
+            return;
+        }
+
+        var sanitized = Screenbox.Core.Helpers.ChapterHelper.FromVlcDescriptions(raw, naturalDuration);
+        bool changed;
+        lock (_sync)
+        {
+            changed = sanitized.Count != ChapterList.Count || !sanitized.SequenceEqual(ChapterList);
+            if (changed)
+            {
+                ChapterList.Clear();
+                ChapterList.AddRange(sanitized);
+            }
+        }
+
+        if (changed)
+        {
+            ChaptersChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -149,15 +213,19 @@ public sealed class VlcPlaybackItem : IPlaybackItem
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        if (_disposeMedia is not null)
+        if (System.Threading.Interlocked.Exchange(ref _disposedInt, 1) != 0) return;
+        lock (_sync)
         {
-            _disposeMedia(Media);
-        }
-        else
-        {
-            Media.Dispose();
+            try
+            {
+                if (_disposeMedia is not null)
+                    _disposeMedia(Media);
+                else
+                    Media.Dispose();
+            }
+            catch
+            {
+            }
         }
     }
 }
@@ -172,6 +240,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
     public LibVLC LibVlc { get; }
     public MediaPlayer VlcPlayer { get; }
 
+    private readonly object _playerLock = new();
     private VlcPlaybackItem? _playbackItem;
     private MediaPlaybackState _state = MediaPlaybackState.None;
     private TimeSpan _duration = TimeSpan.Zero;
@@ -266,6 +335,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => _position;
         set
         {
+            if (_disposed) return;
             long targetMs = (long)Math.Max(0, value.TotalMilliseconds);
             if (Math.Abs(VlcPlayer.Time - targetMs) > 100)
             {
@@ -282,6 +352,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => VlcPlayer.Rate;
         set
         {
+            if (_disposed) return;
             float rate = (float)Math.Clamp(value, 0.25, 4.0);
             if (Math.Abs(VlcPlayer.Rate - rate) > 0.001)
             {
@@ -297,6 +368,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => VlcPlayer.AudioDelay / 1000.0;
         set
         {
+            if (_disposed) return;
             long us = (long)(value * 1000.0);
             double old = AudioDelay;
             VlcPlayer.SetAudioDelay(us);
@@ -309,6 +381,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => VlcPlayer.SpuDelay / 1000.0;
         set
         {
+            if (_disposed) return;
             long us = (long)(value * 1000.0);
             double old = SubtitleDelay;
             VlcPlayer.SetSpuDelay(us);
@@ -321,6 +394,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => Math.Max(0, VlcPlayer.Volume) / 100.0;
         set
         {
+            if (_disposed) return;
             int v = (int)Math.Clamp(Math.Round(value * 100.0), 0, 150);
             if (VlcPlayer.Volume != v)
                 VlcPlayer.Volume = v;
@@ -332,52 +406,74 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         get => _playbackItem;
         set
         {
-            IPlaybackItem? old = _playbackItem;
-            if (ReferenceEquals(old, value)) return;
-
-            _playbackItem = value as VlcPlaybackItem;
-            _videoWidth = 0;
-            _videoHeight = 0;
-            _position = TimeSpan.Zero;
-            _duration = TimeSpan.Zero;
-            _chapter = null;
-
-            if (_playbackItem is not null)
+            IPlaybackItem? old;
+            VlcPlaybackItem? next;
+            lock (_playerLock)
             {
-                VlcPlayer.Media = _playbackItem.Media;
-            }
-            else
-            {
-                VlcPlayer.Media = null;
+                if (_disposed) return;
+                old = _playbackItem;
+                if (ReferenceEquals(old, value)) return;
+
+                next = value as VlcPlaybackItem;
+                if (next is { IsDisposed: true }) next = null;
+
+                if (_playbackItem is not null) _playbackItem.IsAttachedToPlayer = false;
+                _playbackItem = next;
+                if (next is not null) next.IsAttachedToPlayer = true;
+                _videoWidth = 0;
+                _videoHeight = 0;
+                _position = TimeSpan.Zero;
+                _duration = TimeSpan.Zero;
+                _chapter = null;
+
+                try
+                {
+                    VlcPlayer.Media = next?.Media;
+                }
+                catch
+                {
+                }
             }
 
-            PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(_playbackItem, old));
+            PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(next, old));
         }
     }
 
     public void Play()
     {
-        if (_disposed || _playbackItem is null) return;
-        VlcPlayer.Play();
+        lock (_playerLock)
+        {
+            if (_disposed || _playbackItem is null || _playbackItem.IsDisposed) return;
+            try { VlcPlayer.Play(); } catch { }
+        }
     }
 
     public void Pause()
     {
-        if (_disposed) return;
-        if (VlcPlayer.IsPlaying)
-            VlcPlayer.Pause();
+        lock (_playerLock)
+        {
+            if (_disposed) return;
+            try
+            {
+                if (VlcPlayer.IsPlaying)
+                    VlcPlayer.Pause();
+            }
+            catch { }
+        }
     }
 
     public void Stop()
     {
-        if (_disposed) return;
-        VlcPlayer.Stop();
+        lock (_playerLock)
+        {
+            if (_disposed) return;
+            try { VlcPlayer.Stop(); } catch { }
+        }
     }
 
     public void Close()
     {
-        if (_disposed) return;
-        VlcPlayer.Stop();
+        Stop();
         PlaybackItem = null;
         SetState(MediaPlaybackState.None);
     }
@@ -385,14 +481,18 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
     public void StepForwardOneFrame()
     {
         if (_disposed) return;
-        VlcPlayer.NextFrame();
+        try { VlcPlayer.NextFrame(); } catch { }
     }
 
     public void AddSubtitle(string filePath, bool select = true)
     {
         if (_disposed || string.IsNullOrWhiteSpace(filePath)) return;
         string uri = new Uri(System.IO.Path.GetFullPath(filePath)).AbsoluteUri;
-        VlcPlayer.AddSlave(MediaSlaveType.Subtitle, uri, select);
+        lock (_playerLock)
+        {
+            if (_disposed || _playbackItem is null || _playbackItem.IsDisposed) return;
+            try { VlcPlayer.AddSlave(MediaSlaveType.Subtitle, uri, select); } catch { }
+        }
         Task.Run(async () =>
         {
             await Task.Delay(250);
@@ -453,33 +553,66 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
 
     public void SelectAudioTrack(int trackId)
     {
-        if (!_disposed) VlcPlayer.SetAudioTrack(trackId);
+        lock (_playerLock)
+        {
+            if (!_disposed) VlcPlayer.SetAudioTrack(trackId);
+        }
     }
 
     public void SelectVideoTrack(int trackId)
     {
-        if (!_disposed) VlcPlayer.SetVideoTrack(trackId);
+        lock (_playerLock)
+        {
+            if (!_disposed) VlcPlayer.SetVideoTrack(trackId);
+        }
     }
 
     public void SelectSubtitleTrack(int trackId)
     {
-        if (!_disposed) VlcPlayer.SetSpu(trackId);
+        lock (_playerLock)
+        {
+            if (!_disposed) VlcPlayer.SetSpu(trackId);
+        }
     }
 
     private void RefreshTracks()
     {
-        if (_disposed || _playbackItem is null) return;
-        try
+        VlcPlaybackItem? item;
+        TimeSpan duration;
+        ChapterCue? firstChapter = null;
+        bool raiseInitialChapter = false;
+
+        lock (_playerLock)
         {
-            _playbackItem.AudioTracks.ReplaceAll(VlcPlaybackItem.ReadAudioTracks(VlcPlayer), VlcPlayer.AudioTrack);
-            _playbackItem.VideoTracks.ReplaceAll(VlcPlaybackItem.ReadVideoTracks(VlcPlayer), VlcPlayer.VideoTrack);
-            _playbackItem.SubtitleTracks.ReplaceAll(VlcPlaybackItem.ReadSubtitleTracks(VlcPlayer), VlcPlayer.Spu);
-            _playbackItem.RefreshChapters(VlcPlayer);
-            UpdateVideoSize();
+            item = _playbackItem;
+            if (_disposed || item is null || item.IsDisposed) return;
+            duration = _duration;
+
+            try
+            {
+                item.AudioTracks.ReplaceAll(VlcPlaybackItem.ReadAudioTracks(VlcPlayer), VlcPlayer.AudioTrack);
+                item.VideoTracks.ReplaceAll(VlcPlaybackItem.ReadVideoTracks(VlcPlayer), VlcPlayer.VideoTrack);
+                item.SubtitleTracks.ReplaceAll(VlcPlaybackItem.ReadSubtitleTracks(VlcPlayer), VlcPlayer.Spu);
+                item.RefreshChapters(VlcPlayer, duration);
+
+                if (_chapter is null && item.SnapshotChapters() is { Count: > 0 } chs)
+                {
+                    _chapter = chs[0];
+                    firstChapter = _chapter;
+                    raiseInitialChapter = true;
+                }
+
+                UpdateVideoSize();
+            }
+            catch
+            {
+                // Ignore race during item switch/disposal
+            }
         }
-        catch
+
+        if (raiseInitialChapter)
         {
-            // Ignore race during item switch/disposal
+            ChapterChanged?.Invoke(this, new ValueChangedEventArgs<ChapterCue?>(firstChapter, null));
         }
     }
 
@@ -532,9 +665,16 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         {
             Task.Run(() =>
             {
-                if (_disposed || _playbackItem is null) return;
-                VlcPlayer.Stop();
-                VlcPlayer.Play();
+                lock (_playerLock)
+                {
+                    if (_disposed || _playbackItem is null || _playbackItem.IsDisposed) return;
+                    try
+                    {
+                        VlcPlayer.Stop();
+                        VlcPlayer.Play();
+                    }
+                    catch { }
+                }
             });
             return;
         }
@@ -567,6 +707,11 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
         var old = _duration;
         _duration = TimeSpan.FromMilliseconds(Math.Max(0, e.Length));
         NaturalDurationChanged?.Invoke(this, new ValueChangedEventArgs<TimeSpan>(_duration, old));
+
+        if (_playbackItem is { IsDisposed: false } item && item.SnapshotChapters().Count == 0)
+        {
+            Task.Run(RefreshTracks);
+        }
     }
 
     private void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs e)
@@ -590,8 +735,9 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
     private void OnChapterChanged(object? sender, MediaPlayerChapterChangedEventArgs e)
     {
         var old = _chapter;
-        if (_playbackItem is not null && e.Chapter >= 0 && e.Chapter < _playbackItem.ChapterList.Count)
-            _chapter = _playbackItem.ChapterList[e.Chapter];
+        var chapters = _playbackItem?.SnapshotChapters();
+        if (chapters is not null && e.Chapter >= 0 && e.Chapter < chapters.Count)
+            _chapter = chapters[e.Chapter];
         else
             _chapter = null;
         ChapterChanged?.Invoke(this, new ValueChangedEventArgs<ChapterCue?>(_chapter, old));
@@ -599,25 +745,28 @@ public sealed class VlcMediaPlayer : IMediaPlayer, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        VlcPlayer.Opening -= OnOpening;
-        VlcPlayer.Playing -= OnPlaying;
-        VlcPlayer.Paused -= OnPaused;
-        VlcPlayer.Stopped -= OnStopped;
-        VlcPlayer.EndReached -= OnEndReached;
-        VlcPlayer.EncounteredError -= OnEncounteredError;
-        VlcPlayer.Buffering -= OnBuffering;
-        VlcPlayer.LengthChanged -= OnLengthChanged;
-        VlcPlayer.TimeChanged -= OnTimeChanged;
-        VlcPlayer.Muted -= OnMutedChanged;
-        VlcPlayer.Unmuted -= OnMutedChanged;
-        VlcPlayer.VolumeChanged -= OnVolumeChanged;
-        VlcPlayer.ESAdded -= OnEsAdded;
-        VlcPlayer.ESDeleted -= OnEsDeleted;
-        VlcPlayer.Vout -= OnVout;
-        VlcPlayer.SeekableChanged -= OnSeekableChanged;
-        VlcPlayer.ChapterChanged -= OnChapterChanged;
-        VlcPlayer.Dispose();
+        lock (_playerLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            VlcPlayer.Opening -= OnOpening;
+            VlcPlayer.Playing -= OnPlaying;
+            VlcPlayer.Paused -= OnPaused;
+            VlcPlayer.Stopped -= OnStopped;
+            VlcPlayer.EndReached -= OnEndReached;
+            VlcPlayer.EncounteredError -= OnEncounteredError;
+            VlcPlayer.Buffering -= OnBuffering;
+            VlcPlayer.LengthChanged -= OnLengthChanged;
+            VlcPlayer.TimeChanged -= OnTimeChanged;
+            VlcPlayer.Muted -= OnMutedChanged;
+            VlcPlayer.Unmuted -= OnMutedChanged;
+            VlcPlayer.VolumeChanged -= OnVolumeChanged;
+            VlcPlayer.ESAdded -= OnEsAdded;
+            VlcPlayer.ESDeleted -= OnEsDeleted;
+            VlcPlayer.Vout -= OnVout;
+            VlcPlayer.SeekableChanged -= OnSeekableChanged;
+            VlcPlayer.ChapterChanged -= OnChapterChanged;
+            try { VlcPlayer.Dispose(); } catch { }
+        }
     }
 }

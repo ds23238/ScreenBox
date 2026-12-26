@@ -48,8 +48,8 @@ public partial class PlayerPage : UserControl
                 _vm?.ToggleFullScreenCommand.Execute(null);
         };
 
-        PlayerSeekSlider.AddHandler(PointerPressedEvent, (_, _) => _vm?.BeginSeek(), RoutingStrategies.Tunnel);
-        PlayerSeekSlider.AddHandler(PointerReleasedEvent, (_, _) => _vm?.EndSeek(PlayerSeekSlider.Value), RoutingStrategies.Tunnel);
+        PlayerSeekBar.SeekStarted += (_, _) => _vm?.BeginSeek();
+        PlayerSeekBar.SeekCompleted += (_, seconds) => _vm?.EndSeek(seconds);
 
         Classes.Add("audio-mode");
     }
@@ -124,6 +124,7 @@ public partial class PlayerPage : UserControl
         AudioBackdropLayer.IsVisible = audioOnly;
         AlbumArtPanel.IsVisible = audioOnly;
         VideoSurface.IsVisible = !audioOnly;
+        PlayerSeekBar.UseLightForeground = !audioOnly;
 
         if (audioOnly)
         {
@@ -208,6 +209,16 @@ public partial class PlayerPage : UserControl
     {
         _vm?.SelectSubtitleTrack(-1);
         SubtitleTrackList.SelectedIndex = -1;
+    }
+
+    private void OnChapterSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ChapterListBox.SelectedItem is Screenbox.Core.Models.ChapterCue chapter)
+        {
+            _vm?.SeekToChapterCommand.Execute(chapter);
+            ChapterListBox.SelectedIndex = -1;
+            ChapterButton.Flyout?.Hide();
+        }
     }
 
     private void OnSpeedClick(object? sender, RoutedEventArgs e)

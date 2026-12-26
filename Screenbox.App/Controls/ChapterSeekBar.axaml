@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Screenbox.App.Controls.ChapterSeekBar"
+             MinHeight="28"
+             Background="Transparent"
+             Cursor="Hand">
+  <Grid x:Name="RootGrid" VerticalAlignment="Center" Height="28">
+    <!-- Segmented chapter track drawn in code-behind via DrawingContext / custom visual -->
+    <Panel x:Name="TrackHost" Height="28" IsHitTestVisible="False" />
+    <!-- Transparent-track Slider overlaid for smooth drag/click/thumb interaction -->
+    <Slider x:Name="OverlaySlider"
+            Minimum="0"
+            Maximum="1"
+            Value="0"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Stretch"
+            Padding="0"
+            Margin="0"
+            Background="Transparent">
+      <Slider.Styles>
+        <Style Selector="Slider#OverlaySlider /template/ RepeatButton#PART_DecreaseButton">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Slider#OverlaySlider /template/ RepeatButton#PART_IncreaseButton">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Slider#OverlaySlider /template/ Border#HorizontalBackground">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Slider#OverlaySlider /template/ Border#TrackBackground">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Slider#OverlaySlider /template/ Rectangle#HorizontalTrackRect">
+          <Setter Property="Fill" Value="Transparent" />
+        </Style>
+        <Style Selector="Slider#OverlaySlider /template/ Rectangle#HorizontalDecreaseRect">
+          <Setter Property="Fill" Value="Transparent" />
+        </Style>
+      </Slider.Styles>
+    </Slider>
+  </Grid>
+</UserControl>

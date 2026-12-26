@@ -63,6 +63,7 @@ public partial class MiniPlayerControl : UserControl
         {
             MiniCoverImage.Source = null;
             MiniCoverImage.IsVisible = false;
+            MiniPlaceholderGlyph.IsVisible = true;
             BlurOverlay.Background = null;
             return;
         }
@@ -72,6 +73,7 @@ public partial class MiniPlayerControl : UserControl
         {
             MiniCoverImage.Source = cachedCover;
             MiniCoverImage.IsVisible = cachedCover is not null;
+            MiniPlaceholderGlyph.IsVisible = cachedCover is null;
             BlurOverlay.Background = cachedBlur is not null
                 ? new ImageBrush(cachedBlur) { Stretch = Stretch.UniformToFill }
                 : null;
@@ -91,6 +93,7 @@ public partial class MiniPlayerControl : UserControl
 
                 MiniCoverImage.Source = cover;
                 MiniCoverImage.IsVisible = cover is not null;
+                MiniPlaceholderGlyph.IsVisible = cover is null;
                 BlurOverlay.Background = blur is not null
                     ? new ImageBrush(blur) { Stretch = Stretch.UniformToFill }
                     : null;

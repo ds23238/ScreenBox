@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vv="using:Screenbox.VideoView"
              xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:models="using:Screenbox.Core.Models"
+             xmlns:controls="using:Screenbox.App.Controls"
              xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.PlayerPage"
              x:DataType="vm:PlayerControlsViewModel"
@@ -183,13 +185,14 @@
             VerticalAlignment="Bottom"
             Padding="20,24,20,14">
       <StackPanel Spacing="6">
-        <Slider x:Name="PlayerSeekSlider"
-                Minimum="0"
-                Maximum="{Binding DurationSeconds}"
-                Value="{Binding PositionSeconds, Mode=TwoWay}"
-                HorizontalAlignment="Stretch" />
+        <controls:ChapterSeekBar x:Name="PlayerSeekBar"
+                                 Minimum="0"
+                                 Maximum="{Binding DurationSeconds}"
+                                 Value="{Binding PositionSeconds, Mode=TwoWay}"
+                                 Chapters="{Binding Chapters}"
+                                 HorizontalAlignment="Stretch" />
 
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
           <Button Grid.Column="0"
                   Classes="player-bar-btn"
                   Command="{Binding PlayPauseCommand}"
@@ -218,14 +221,75 @@
                      VerticalAlignment="Center"
                      Margin="10,0,0,0" />
 
+          <!-- Chapter indicator & picker flyout (matches upstream PlayerControls.xaml) -->
+          <StackPanel Grid.Column="4"
+                      Orientation="Horizontal"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding HasChapters}"
+                      Margin="6,0,0,0">
+            <TextBlock Classes="player-fg-muted"
+                       Text="•"
+                       VerticalAlignment="Center"
+                       Margin="0,0,4,0" />
+            <Button x:Name="ChapterButton"
+                    Classes="player-bar-btn"
+                    Padding="8,4"
+                    MinHeight="30"
+                    MaxWidth="260"
+                    ToolTip.Tip="{loc:Loc ChapterPluralized_Other, Fallback='Chapters'}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="player-fg"
+                           Text="{Binding CurrentChapterTitle}"
+                           FontSize="12.5"
+                           MaxLines="1"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <PathIcon Classes="player-icon" Data="{StaticResource IconChevronUp}" Width="10" Height="10" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedLeft">
+                  <StackPanel Spacing="6" MinWidth="260" MaxWidth="360">
+                    <TextBlock Text="{loc:Loc ChapterPluralized_Other, Fallback='Chapters'}"
+                               FontWeight="SemiBold"
+                               FontSize="14"
+                               Margin="6,2,6,4" />
+                    <ListBox x:Name="ChapterListBox"
+                             ItemsSource="{Binding Chapters}"
+                             MaxHeight="320"
+                             Background="Transparent"
+                             SelectionChanged="OnChapterSelected">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:ChapterCue">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="2,2">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Title}"
+                                       FontSize="13"
+                                       MaxLines="1"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding StartTime, Converter={StaticResource DurationConverter}}"
+                                       FontSize="12"
+                                       Opacity="0.7"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+
           <!-- Volume -->
-          <Button Grid.Column="5"
+          <Button Grid.Column="6"
                   Classes="player-bar-btn"
                   Command="{Binding ToggleMuteCommand}"
                   ToolTip.Tip="{loc:Loc MuteToggle_Variant0, Fallback='Mute (M)'}">
             <PathIcon x:Name="OverlayVolumeIcon" Classes="player-icon" Data="{StaticResource IconVolume}" Width="15" Height="15" />
           </Button>
-          <Slider Grid.Column="6"
+          <Slider Grid.Column="7"
                   Minimum="0"
                   Maximum="1.5"
                   Value="{Binding Volume, Mode=TwoWay}"
@@ -234,7 +298,7 @@
                   Margin="2,0,8,0" />
 
           <!-- Shuffle -->
-          <Button Grid.Column="7"
+          <Button Grid.Column="8"
                   Classes="player-bar-btn"
                   Command="{Binding ToggleShuffleCommand}"
                   ToolTip.Tip="{loc:Loc ShuffleAndPlay, Fallback='Shuffle'}">
@@ -245,7 +309,7 @@
           </Button>
 
           <!-- Repeat -->
-          <Button Grid.Column="8"
+          <Button Grid.Column="9"
                   Classes="player-bar-btn"
                   Command="{Binding CycleRepeatCommand}"
                   ToolTip.Tip="{loc:Loc Loop, Fallback='Repeat'}">
@@ -256,7 +320,7 @@
           </Button>
 
           <!-- Audio & Subtitles Flyout -->
-          <Button Grid.Column="9"
+          <Button Grid.Column="10"
                   Classes="player-bar-btn"
                   ToolTip.Tip="{loc:Loc AudioAndCaption, Fallback='Audio &amp; Subtitles'}">
             <PathIcon Classes="player-icon" Data="{StaticResource IconSubtitles}" Width="15" Height="15" />
@@ -275,7 +339,7 @@
           </Button>
 
           <!-- Compact / PiP -->
-          <Button Grid.Column="10"
+          <Button Grid.Column="11"
                   Classes="player-bar-btn"
                   Command="{Binding ToggleCompactOverlayCommand}"
                   ToolTip.Tip="{loc:Loc CompactOverlayToggle_Variant0, Fallback='Compact overlay'}">
@@ -286,7 +350,7 @@
           </Button>
 
           <!-- Fullscreen -->
-          <Button Grid.Column="11"
+          <Button Grid.Column="12"
                   Classes="player-bar-btn"
                   Command="{Binding ToggleFullScreenCommand}"
                   ToolTip.Tip="{loc:Loc FullscreenToggle_Variant0, Fallback='Fullscreen (F)'}">
@@ -294,7 +358,7 @@
           </Button>
 
           <!-- More menu -->
-          <Button Grid.Column="12"
+          <Button Grid.Column="13"
                   Classes="player-bar-btn"
                   ToolTip.Tip="{loc:Loc More, Fallback='More options'}">
             <PathIcon Classes="player-icon" Data="{StaticResource IconMore}" Width="15" Height="15" />

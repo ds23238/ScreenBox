@@ -33,6 +33,7 @@ public interface ITrackList<out T> : IReadOnlyList<T>, INotifyCollectionChanged
 
 public interface IPlaybackItem : IDisposable
 {
+    event EventHandler? ChaptersChanged;
     MediaSources.IMediaSource Source { get; }
     ITrackList<AudioTrack> AudioTracks { get; }
     ITrackList<VideoTrack> VideoTracks { get; }

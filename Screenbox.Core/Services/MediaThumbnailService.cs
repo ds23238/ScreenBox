@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -15,19 +16,21 @@ namespace Screenbox.Core.Services;
 
 /// <summary>
 /// Cross-platform media thumbnail extractor:
-/// 1. Embedded artwork via ATL.NET for audio files
-/// 2. Folder cover images (cover.jpg, folder.jpg, front.jpg, etc.)
-/// 3. Video frame extraction via ffmpeg (if installed) cached atomically on disk
+/// 1. Embedded artwork via ATL.NET (incl. FLAC METADATA_BLOCK_PICTURE) for audio files
+/// 2. ffmpeg embedded-picture extraction fallback for audio files
+/// 3. Case-insensitive folder cover images (cover.jpg, folder.jpg, front.jpg, etc.)
+/// 4. Video frame extraction via ffmpeg (if installed) cached atomically on disk
 /// </summary>
 public sealed class MediaThumbnailService : IMediaThumbnailService
 {
-    private static readonly string[] CoverFileNames =
-    [
+    private static readonly HashSet<string> CoverFileNames = new(StringComparer.OrdinalIgnoreCase)
+    {
         "cover.jpg", "cover.jpeg", "cover.png",
         "folder.jpg", "folder.jpeg", "folder.png",
         "front.jpg", "front.jpeg", "front.png",
-        "album.jpg", "album.png"
-    ];
+        "album.jpg", "album.png",
+        "albumart.jpg", "artwork.jpg", "artwork.png"
+    };
 
     private readonly string _cacheDir;
     private readonly ILogger<MediaThumbnailService> _logger;
@@ -84,12 +87,15 @@ public sealed class MediaThumbnailService : IMediaThumbnailService
                         return FindFolderCover(fileSource.Path);
 
                     Track track = new(fileSource.Path);
-                    byte[]? cover = track.EmbeddedPictures?.FirstOrDefault()?.PictureData;
+                    byte[]? cover = AtlMetadataService.ExtractEmbeddedCover(track);
                     if (cover is { Length: > 0 })
                     {
                         WriteAtomic(cacheFile, cover);
                         return cacheFile;
                     }
+
+                    if (_hasFfmpeg.Value && TryExtractAudioCoverWithFfmpeg(fileSource.Path, cacheFile))
+                        return cacheFile;
 
                     string? folderCover = FindFolderCover(fileSource.Path);
                     if (folderCover is not null)
@@ -134,11 +140,11 @@ public sealed class MediaThumbnailService : IMediaThumbnailService
 
         try
         {
-            foreach (string candidate in CoverFileNames)
+            foreach (string file in Directory.EnumerateFiles(dir))
             {
-                string full = Path.Combine(dir, candidate);
-                if (File.Exists(full))
-                    return full;
+                string name = Path.GetFileName(file);
+                if (CoverFileNames.Contains(name))
+                    return file;
             }
         }
         catch
@@ -147,6 +153,57 @@ public sealed class MediaThumbnailService : IMediaThumbnailService
         }
 
         return null;
+    }
+
+    private bool TryExtractAudioCoverWithFfmpeg(string audioPath, string destinationPath)
+    {
+        string tempPath = destinationPath + $".{Environment.ProcessId}.audio.tmp.jpg";
+        try
+        {
+            ProcessStartInfo psi = new()
+            {
+                FileName = "ffmpeg",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("-y");
+            psi.ArgumentList.Add("-loglevel");
+            psi.ArgumentList.Add("error");
+            psi.ArgumentList.Add("-i");
+            psi.ArgumentList.Add(audioPath);
+            psi.ArgumentList.Add("-an");
+            psi.ArgumentList.Add("-vframes");
+            psi.ArgumentList.Add("1");
+            psi.ArgumentList.Add("-c:v");
+            psi.ArgumentList.Add("mjpeg");
+            psi.ArgumentList.Add(tempPath);
+
+            using Process? proc = Process.Start(psi);
+            if (proc is null) return false;
+            if (!proc.WaitForExit(8000))
+            {
+                try { proc.Kill(true); } catch { }
+                return false;
+            }
+
+            if (proc.ExitCode == 0 && File.Exists(tempPath) && new FileInfo(tempPath).Length > 0)
+            {
+                File.Move(tempPath, destinationPath, overwrite: true);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "ffmpeg audio cover extraction failed for '{Path}'.", audioPath);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+
+        return false;
     }
 
     private bool TryExtractVideoFrameWithFfmpeg(string videoPath, string destinationPath, int maxSize)

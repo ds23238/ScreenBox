@@ -27,7 +27,7 @@
           HorizontalAlignment="Stretch"
           VerticalAlignment="Bottom"
           BoxShadow="0 10 32 0 #66000000"
-          Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+          Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
           BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
           BorderThickness="1">
     <Grid>
@@ -47,9 +47,10 @@
                 VerticalAlignment="Center"
                 ToolTip.Tip="{loc:Loc RestoreView, Fallback='Open player'}">
           <Border CornerRadius="8" ClipToBounds="True" Width="84" Height="84"
-                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+                  Background="{DynamicResource ControlFillColorSecondaryBrush}">
             <Grid>
-              <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+              <TextBlock x:Name="MiniPlaceholderGlyph"
+                         FontFamily="{DynamicResource ScreenboxSymbolFont}"
                          Text="&#xE8D6;"
                          FontSize="30"
                          Opacity="0.45"
@@ -76,6 +77,7 @@
                        TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding Subtitle}"
                        FontSize="12"
+                       MinHeight="16"
                        Opacity="0.78"
                        MaxLines="1"
                        TextTrimming="CharacterEllipsis" />

@@ -374,10 +374,29 @@ public partial class MainWindow : Window
             vm.ThumbnailPath = cover;
         }
 
-        // Generate real playable test video for PlayerPage verification
-        string videoPath = Path.Combine(mediaDir, "sample_video.mp4");
-        RunFfmpeg($"-y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25:duration=15 -f lavfi -i sine=frequency=440:duration=15 -c:v libx264 -pix_fmt yuv420p -c:a aac \"{videoPath}\"");
-        await _database.UpsertRecentEntryAsync(new RecentEntryModel(videoPath, RecentItemKind.Media, videoPath, "Sample Vision Video", "0:15", null, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        // Generate real playable chaptered MKV video for PlayerPage chapter timeline verification
+        string chaptersMeta = Path.Combine(mediaDir, "chapters.txt");
+        await File.WriteAllTextAsync(chaptersMeta, """
+            ;FFMETADATA1
+            [CHAPTER]
+            TIMEBASE=1/1000
+            START=0
+            END=5000
+            title=Intro
+            [CHAPTER]
+            TIMEBASE=1/1000
+            START=5000
+            END=11000
+            title=Action
+            [CHAPTER]
+            TIMEBASE=1/1000
+            START=11000
+            END=15000
+            title=Outro
+            """);
+        string videoPath = Path.Combine(mediaDir, "sample_chapters.mkv");
+        RunFfmpeg($"-y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25:duration=15 -f lavfi -i sine=frequency=440:duration=15 -i \"{chaptersMeta}\" -map_metadata 2 -map_chapters 2 -c:v libx264 -pix_fmt yuv420p -c:a aac \"{videoPath}\"");
+        await _database.UpsertRecentEntryAsync(new RecentEntryModel(videoPath, RecentItemKind.Media, videoPath, "Chaptered Demo MKV", "0:15", null, DateTimeOffset.UtcNow.AddMinutes(-1)));
 
         await _library.RefreshRecentAsync();
 
@@ -409,38 +428,45 @@ public partial class MainWindow : Window
             UpdatePlayerSurfaceVisibility();
         }
 
-        // 1. Capture Home Dark
+        // 1. Capture Home Dark (with cover)
         ((App)Application.Current!).ApplyTheme(ThemeOption.Dark);
         await Task.Delay(700);
         SaveWindowPng(Path.Combine(outDir, "home_dark.png"));
 
-        // 2. Capture Home Light
-        ((App)Application.Current!).ApplyTheme(ThemeOption.Light);
-        await Task.Delay(700);
-        SaveWindowPng(Path.Combine(outDir, "home_light.png"));
+        // 2. Capture Home Dark with NO cover in MiniPlayer
+        _playerVm.ThumbnailBytes = null;
+        _playerVm.Title = "Track Without Cover";
+        _playerVm.Subtitle = string.Empty;
+        await Task.Delay(400);
+        SaveWindowPng(Path.Combine(outDir, "home_no_cover.png"));
 
-        // 3. Capture Music Player Light with Play Queue popover open (compare against reference screenshot)
+        // Restore cover for subsequent captures
+        if (_queue.CurrentItem is not null)
+        {
+            _playerVm.Title = "Beaches";
+            _playerVm.Subtitle = "Savant – Vybz";
+            _playerVm.ThumbnailBytes = _queue.CurrentItem.Media.ThumbnailBytes;
+        }
+
+        // 3. Capture Music Player Light with Play Queue popover open
+        ((App)Application.Current!).ApplyTheme(ThemeOption.Light);
         _playerContext.IsAudioOnly = true;
         _playerContext.Visibility = PlayerVisibilityState.Visible;
         _playerVm.IsPlayQueueOpen = true;
         PlayerOverlay.ForceShowOverlays();
-        await Task.Delay(800);
+        await Task.Delay(700);
         SaveWindowPng(Path.Combine(outDir, "player_audio_light.png"));
 
-        // 4. Capture Music Player Dark (queue closed)
+        // 4. Capture PlayerPage with chaptered MKV video & real decoded LibVLC frames
         ((App)Application.Current!).ApplyTheme(ThemeOption.Dark);
         _playerVm.IsPlayQueueOpen = false;
-        await Task.Delay(800);
-        SaveWindowPng(Path.Combine(outDir, "player_audio_dark.png"));
-
-        // 5. Capture PlayerPage with real decoded LibVLC video frame
         await _queue.PlayFilesAsync([videoPath], enqueueNeighbors: false, showPlayerIfVideo: true);
         _playerContext.IsAudioOnly = false;
         _playerContext.Visibility = PlayerVisibilityState.Visible;
         PlayerOverlay.ForceShowOverlays();
 
-        // Wait up to 8 seconds for LibVLC to decode real frames into VideoView
-        for (int i = 0; i < 40 && PlayerOverlay.RenderedVideoFrames < 3; i++)
+        // Wait up to 8 seconds for LibVLC to decode real frames and load MKV chapters
+        for (int i = 0; i < 40 && (PlayerOverlay.RenderedVideoFrames < 3 || _playerVm.Chapters.Count < 3); i++)
         {
             await Task.Delay(200);
         }
@@ -448,7 +474,7 @@ public partial class MainWindow : Window
         PlayerOverlay.ForceShowOverlays();
         SaveWindowPng(Path.Combine(outDir, "player_video.png"));
 
-        Console.WriteLine($"SCREENSHOT_VERIFY_DONE lang={App.Services.GetRequiredService<IResourceService>().CurrentLanguage} frames={PlayerOverlay.RenderedVideoFrames} dir={outDir}");
+        Console.WriteLine($"SCREENSHOT_VERIFY_DONE lang={App.Services.GetRequiredService<IResourceService>().CurrentLanguage} frames={PlayerOverlay.RenderedVideoFrames} chapters={_playerVm.Chapters.Count} dir={outDir}");
         Close();
     }
 

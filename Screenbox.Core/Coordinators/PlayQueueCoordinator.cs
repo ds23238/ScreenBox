@@ -45,6 +45,7 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
 
     private IMediaPlayer? _player;
     private IPlaybackItem? _activePlaybackItem;
+    private CancellationTokenSource? _postLoadCts;
     private readonly Random _random = new();
     private bool _displayActive;
     private DateTime _lastProgressSave = DateTime.MinValue;
@@ -274,14 +275,31 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
             _playerContext.Visibility = PlayerVisibilityState.Minimal;
         }
 
-        // Swap playback item cleanly
-        var oldItem = _activePlaybackItem;
-        _activePlaybackItem = _playerService.CreatePlaybackItem(player, media.Source);
-        player.PlaybackItem = _activePlaybackItem;
-        player.Play();
-        oldItem?.Dispose();
+        // Cancel any previous post-load background work
+        var prevCts = _postLoadCts;
+        _postLoadCts = new CancellationTokenSource();
+        CancellationToken ct = _postLoadCts.Token;
+        if (prevCts is not null)
+        {
+            try { prevCts.Cancel(); } catch { }
+            prevCts.Dispose();
+        }
 
-        _ = PostLoadItemAsync(media, _activePlaybackItem, player);
+        // Swap playback item cleanly and delay old native media release to avoid in-flight LibVLC races
+        var oldItem = _activePlaybackItem;
+        var newItem = _playerService.CreatePlaybackItem(player, media.Source);
+        _activePlaybackItem = newItem;
+        player.PlaybackItem = newItem;
+        player.Play();
+        if (oldItem is not null)
+        {
+            _ = Task.Delay(500).ContinueWith(_ =>
+            {
+                try { oldItem.Dispose(); } catch { }
+            }, TaskScheduler.Default);
+        }
+
+        _ = PostLoadItemAsync(media, newItem, player, ct);
     }
 
     public bool PlayNext()
@@ -373,10 +391,26 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
 
     private void StopAndClear()
     {
+        var prevCts = _postLoadCts;
+        _postLoadCts = null;
+        if (prevCts is not null)
+        {
+            try { prevCts.Cancel(); } catch { }
+            prevCts.Dispose();
+        }
+
         _player?.Stop();
         if (_player is not null) _player.PlaybackItem = null;
-        _activePlaybackItem?.Dispose();
+        var oldItem = _activePlaybackItem;
         _activePlaybackItem = null;
+        if (oldItem is not null)
+        {
+            _ = Task.Delay(500).ContinueWith(_ =>
+            {
+                try { oldItem.Dispose(); } catch { }
+            }, TaskScheduler.Default);
+        }
+
         CurrentIndex = -1;
         CurrentItem = null;
         _playerContext.HasActiveMedia = false;
@@ -384,19 +418,49 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
         ReleaseDisplayIfActive();
     }
 
-    private async Task PostLoadItemAsync(MediaViewModel media, IPlaybackItem item, IMediaPlayer player)
+    private async Task PostLoadItemAsync(MediaViewModel media, IPlaybackItem item, IMediaPlayer player, CancellationToken ct)
     {
         try
         {
-            // Load source metadata & thumbnail
-            await media.LoadMetadataAsync(_sourceMetadata);
-            await media.LoadThumbnailAsync(_thumbnailService, 512);
+            // Load source metadata off UI thread, apply on UI thread
+            MediaInfo? sourceInfo = await _sourceMetadata.GetMediaInfoAsync(media.Source, ct);
+            if (ct.IsCancellationRequested || !ReferenceEquals(_activePlaybackItem, item)) return;
+            if (sourceInfo is not null)
+            {
+                _dispatcher.Post(() =>
+                {
+                    if (!ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
+                        media.ApplyMediaInfo(sourceInfo);
+                });
+            }
+
+            // Load thumbnail off UI thread, apply on UI thread
+            if (!media.HasThumbnail)
+            {
+                string? thumbPath = await _thumbnailService.GetThumbnailPathAsync(media.Source, 512, ct);
+                if (ct.IsCancellationRequested || !ReferenceEquals(_activePlaybackItem, item)) return;
+                if (!string.IsNullOrEmpty(thumbPath) && File.Exists(thumbPath))
+                {
+                    byte[]? thumbBytes = null;
+                    try { thumbBytes = await File.ReadAllBytesAsync(thumbPath, ct); } catch { }
+                    if (ct.IsCancellationRequested || !ReferenceEquals(_activePlaybackItem, item)) return;
+                    _dispatcher.Post(() =>
+                    {
+                        if (!ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
+                        {
+                            media.ThumbnailPath = thumbPath;
+                            if (thumbBytes is { Length: > 0 })
+                                media.ThumbnailBytes = thumbBytes;
+                        }
+                    });
+                }
+            }
 
             // Auto-load neighboring subtitles
             if (_settings.AutoLoadSubtitles && media.Source is IFileMediaSource fileSource)
             {
-                var subs = await _subtitleService.FindSubtitlesForFileAsync(fileSource.Path);
-                if (subs.Count > 0 && ReferenceEquals(_activePlaybackItem, item))
+                var subs = await _subtitleService.FindSubtitlesForFileAsync(fileSource.Path, ct);
+                if (subs.Count > 0 && !ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
                 {
                     player.AddSubtitle(subs[0], select: true);
                 }
@@ -406,12 +470,15 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
             if (_settings.RestorePlaybackPosition)
             {
                 TimeSpan? saved = await _progressTracker.GetSavedPositionAsync(media.Location);
-                if (saved is { TotalSeconds: > 5 } && ReferenceEquals(_activePlaybackItem, item))
+                if (saved is { TotalSeconds: > 5 } && !ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
                 {
-                    await Task.Delay(350);
-                    player.Position = saved.Value;
+                    await Task.Delay(350, ct);
+                    if (!ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
+                        player.Position = saved.Value;
                 }
             }
+
+            if (ct.IsCancellationRequested || !ReferenceEquals(_activePlaybackItem, item)) return;
 
             // Update recent entries in SQLite
             await _database.UpsertRecentEntryAsync(new RecentEntryModel(
@@ -427,17 +494,23 @@ public sealed partial class PlayQueueCoordinator : ObservableObject, IDisposable
             // Update MPRIS2 metadata
             await _smtc.UpdateDisplayAsync(media.Title, media.Artist, media.Album, media.Duration, media.ThumbnailPath);
 
-            // Probe live VLC metadata (codecs, resolution, etc.)
-            MediaInfo? liveInfo = await _playbackMetadata.GetMediaInfoAsync(item);
-            if (liveInfo is not null && ReferenceEquals(_activePlaybackItem, item))
+            // Probe live VLC metadata (codecs, resolution, etc.) without concurrent Media.Parse()
+            MediaInfo? liveInfo = await _playbackMetadata.GetMediaInfoAsync(item, ct);
+            if (liveInfo is not null && !ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
             {
                 _dispatcher.Post(() =>
                 {
-                    media.ApplyMediaInfo(liveInfo);
-                    bool isVideo = liveInfo.MediaType == MediaPlaybackType.Video || liveInfo.Video.Width > 0;
-                    _playerContext.IsAudioOnly = !isVideo;
+                    if (!ct.IsCancellationRequested && ReferenceEquals(_activePlaybackItem, item))
+                    {
+                        media.ApplyMediaInfo(liveInfo);
+                        bool isVideo = liveInfo.MediaType == MediaPlaybackType.Video || liveInfo.Video.Width > 0;
+                        _playerContext.IsAudioOnly = !isVideo;
+                    }
                 });
             }
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {

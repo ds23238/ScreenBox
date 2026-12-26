@@ -1,4 +1,6 @@
 using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -46,7 +48,7 @@ public sealed class AtlMetadataService : ISourceMetadataService
                     ? TimeSpan.FromMilliseconds(track.DurationMs)
                     : TimeSpan.FromSeconds(Math.Max(0, track.Duration));
 
-                byte[]? cover = track.EmbeddedPictures?.FirstOrDefault()?.PictureData;
+                byte[]? cover = ExtractEmbeddedCover(track);
 
                 return new MediaInfo
                 {
@@ -88,6 +90,74 @@ public sealed class AtlMetadataService : ISourceMetadataService
                 return null;
             }
         }, cancellationToken);
+    }
+
+    internal static byte[]? ExtractEmbeddedCover(Track track)
+    {
+        if (track.EmbeddedPictures is { Count: > 0 } pics)
+        {
+            var front = pics.FirstOrDefault(p =>
+                p.PicType == PictureInfo.PIC_TYPE.Front && p.PictureData is { Length: > 0 });
+            if (front?.PictureData is { Length: > 0 } frontData)
+                return frontData;
+
+            var any = pics.FirstOrDefault(p => p.PictureData is { Length: > 0 });
+            if (any?.PictureData is { Length: > 0 } anyData)
+                return anyData;
+        }
+
+        // Some FLAC / Vorbis-comment files store artwork in METADATA_BLOCK_PICTURE inside AdditionalFields
+        if (track.AdditionalFields is { Count: > 0 } fields)
+        {
+            foreach (KeyValuePair<string, string> kv in fields)
+            {
+                if (string.Equals(kv.Key, "METADATA_BLOCK_PICTURE", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(kv.Value))
+                {
+                    byte[]? parsed = ParseFlacMetadataBlockPicture(kv.Value);
+                    if (parsed is { Length: > 0 })
+                        return parsed;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    internal static byte[]? ParseFlacMetadataBlockPicture(string base64)
+    {
+        try
+        {
+            byte[] block = Convert.FromBase64String(base64.Trim());
+            ReadOnlySpan<byte> span = block;
+            // type(4) + mimeLen(4)
+            if (span.Length < 8) return null;
+            int offset = 4;
+            uint mimeLen = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(offset, 4));
+            offset += 4;
+            if (mimeLen > span.Length - offset) return null;
+            offset += (int)mimeLen;
+
+            // descLen(4)
+            if (span.Length - offset < 4) return null;
+            uint descLen = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(offset, 4));
+            offset += 4;
+            if (descLen > span.Length - offset) return null;
+            offset += (int)descLen;
+
+            // width(4) + height(4) + depth(4) + colors(4) + dataLen(4) = 20 bytes
+            if (span.Length - offset < 20) return null;
+            offset += 16;
+            uint dataLen = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(offset, 4));
+            offset += 4;
+            if (dataLen == 0 || dataLen > span.Length - offset) return null;
+
+            return span.Slice(offset, (int)dataLen).ToArray();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public async Task<(string? Artist, TimeSpan Duration)> GetSummaryPropertiesAsync(

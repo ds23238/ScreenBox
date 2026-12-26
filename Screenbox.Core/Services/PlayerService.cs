@@ -108,55 +108,76 @@ public sealed class VlcMetadataService : IPlaybackMetadataService
 {
     public async Task<MediaInfo?> GetMediaInfoAsync(IPlaybackItem item, CancellationToken cancellationToken = default)
     {
-        if (item is not VlcPlaybackItem vlcItem)
+        if (item is not VlcPlaybackItem vlcItem || vlcItem.IsDisposed || cancellationToken.IsCancellationRequested)
             return null;
 
-        if (!vlcItem.Media.IsParsed)
+        if (!vlcItem.IsAttachedToPlayer && !vlcItem.IsParsed)
         {
             try
             {
-                await vlcItem.Media.Parse(MediaParseOptions.ParseNetwork, timeout: 4000, cancellationToken: cancellationToken);
+                await vlcItem.Media.Parse(MediaParseOptions.ParseLocal, timeout: 3000, cancellationToken: cancellationToken);
             }
             catch
             {
-                // Ignore parse timeout/errors
+                // Ignore parse timeout/errors/cancellation
+            }
+        }
+        else
+        {
+            // Avoid calling Media.Parse() on a Media currently active/disposing in LibVLC —
+            // concurrent parse + rapid track skip causes native SIGSEGV on Linux.
+            for (int i = 0; i < 6 && !vlcItem.IsParsed && !vlcItem.IsDisposed; i++)
+            {
+                try
+                {
+                    await Task.Delay(50, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return null;
+                }
             }
         }
 
-        var media = vlcItem.Media;
-        var tracks = media.Tracks ?? [];
-        var videoTrack = tracks.Cast<LibVLCSharp.Shared.MediaTrack?>().FirstOrDefault(t => t!.Value.TrackType == TrackType.Video);
-        var audioTrack = tracks.Cast<LibVLCSharp.Shared.MediaTrack?>().FirstOrDefault(t => t!.Value.TrackType == TrackType.Audio);
-        TimeSpan duration = TimeSpan.FromMilliseconds(Math.Max(0, media.Duration));
-        bool isVideo = videoTrack.HasValue;
+        if (cancellationToken.IsCancellationRequested || vlcItem.IsDisposed)
+            return null;
 
-        return new MediaInfo
+        return vlcItem.WithMedia(media =>
         {
-            MediaType = isVideo ? MediaPlaybackType.Video : MediaPlaybackType.Music,
-            Title = media.Meta(MetadataType.Title) ?? vlcItem.Source.Name,
-            Music = new MusicInfo
+            var tracks = media.Tracks ?? [];
+            var videoTrack = tracks.Cast<LibVLCSharp.Shared.MediaTrack?>().FirstOrDefault(t => t!.Value.TrackType == TrackType.Video);
+            var audioTrack = tracks.Cast<LibVLCSharp.Shared.MediaTrack?>().FirstOrDefault(t => t!.Value.TrackType == TrackType.Audio);
+            TimeSpan duration = TimeSpan.FromMilliseconds(Math.Max(0, media.Duration));
+            bool isVideo = videoTrack.HasValue;
+
+            return new MediaInfo
             {
+                MediaType = isVideo ? MediaPlaybackType.Video : MediaPlaybackType.Music,
                 Title = media.Meta(MetadataType.Title) ?? vlcItem.Source.Name,
-                Artist = media.Meta(MetadataType.Artist) ?? string.Empty,
-                Album = media.Meta(MetadataType.Album) ?? string.Empty,
-                Genre = media.Meta(MetadataType.Genre) ?? string.Empty,
-                Duration = duration,
-                Bitrate = audioTrack?.Bitrate ?? 0
-            },
-            Video = new VideoInfo
-            {
-                Title = media.Meta(MetadataType.Title) ?? vlcItem.Source.Name,
-                Duration = duration,
-                Width = videoTrack?.Data.Video.Width ?? 0,
-                Height = videoTrack?.Data.Video.Height ?? 0,
-                Bitrate = videoTrack?.Bitrate ?? 0,
-                FrameRate = videoTrack is { } vt && vt.Data.Video.FrameRateDen > 0
-                    ? (double)vt.Data.Video.FrameRateNum / vt.Data.Video.FrameRateDen
-                    : 0,
-                VideoCodec = videoTrack is { Codec: > 0 } vc ? FourCcToString(vc.Codec) : string.Empty,
-                AudioCodec = audioTrack is { Codec: > 0 } ac ? FourCcToString(ac.Codec) : string.Empty
-            }
-        };
+                Music = new MusicInfo
+                {
+                    Title = media.Meta(MetadataType.Title) ?? vlcItem.Source.Name,
+                    Artist = media.Meta(MetadataType.Artist) ?? string.Empty,
+                    Album = media.Meta(MetadataType.Album) ?? string.Empty,
+                    Genre = media.Meta(MetadataType.Genre) ?? string.Empty,
+                    Duration = duration,
+                    Bitrate = audioTrack?.Bitrate ?? 0
+                },
+                Video = new VideoInfo
+                {
+                    Title = media.Meta(MetadataType.Title) ?? vlcItem.Source.Name,
+                    Duration = duration,
+                    Width = videoTrack?.Data.Video.Width ?? 0,
+                    Height = videoTrack?.Data.Video.Height ?? 0,
+                    Bitrate = videoTrack?.Bitrate ?? 0,
+                    FrameRate = videoTrack is { } vt && vt.Data.Video.FrameRateDen > 0
+                        ? (double)vt.Data.Video.FrameRateNum / vt.Data.Video.FrameRateDen
+                        : 0,
+                    VideoCodec = videoTrack is { Codec: > 0 } vc ? FourCcToString(vc.Codec) : string.Empty,
+                    AudioCodec = audioTrack is { Codec: > 0 } ac ? FourCcToString(ac.Codec) : string.Empty
+                }
+            };
+        });
     }
 
     private static string FourCcToString(uint fourcc)

@@ -65,6 +65,13 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
 
     [ObservableProperty] private int _selectedAudioTrackIndex = -1;
     [ObservableProperty] private int _selectedSubtitleTrackIndex = -1;
+    [ObservableProperty] private ChapterCue? _currentChapter;
+    [ObservableProperty] private bool _hasChapters;
+    [ObservableProperty] private string _currentChapterTitle = string.Empty;
+
+    private IPlaybackItem? _boundPlaybackItem;
+    private System.Collections.Specialized.NotifyCollectionChangedEventHandler? _tracksChangedHandler;
+    private EventHandler? _chaptersChangedHandler;
 
     public string TimeElapsedText => FilesHelpers.FormatDuration(Position);
     public string DurationText => FilesHelpers.FormatDuration(Duration);
@@ -74,12 +81,18 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(TimeElapsedText));
         OnPropertyChanged(nameof(TimeSummaryText));
+        UpdateCurrentChapterFromPosition(value);
     }
 
     partial void OnDurationChanged(TimeSpan value)
     {
         OnPropertyChanged(nameof(DurationText));
         OnPropertyChanged(nameof(TimeSummaryText));
+    }
+
+    partial void OnCurrentChapterChanged(ChapterCue? value)
+    {
+        CurrentChapterTitle = value?.Title ?? (Chapters.Count > 0 ? Chapters[0].Title : string.Empty);
     }
 
     public PlayerControlsViewModel(
@@ -151,19 +164,44 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
         player.IsMutedChanged += (_, _) => _dispatcher.Post(() => IsMuted = player.IsMuted);
         player.PlaybackRateChanged += (_, e) => _dispatcher.Post(() => PlaybackRate = e.NewValue);
         player.PlaybackItemChanged += (_, e) => _dispatcher.Post(() => BindTracks(e.NewValue));
+        player.ChapterChanged += (_, e) => _dispatcher.Post(() =>
+        {
+            if (e.NewValue is not null)
+                CurrentChapter = e.NewValue;
+        });
     }
 
     private void BindTracks(IPlaybackItem? item)
     {
+        if (_boundPlaybackItem is not null)
+        {
+            if (_tracksChangedHandler is not null)
+            {
+                _boundPlaybackItem.AudioTracks.CollectionChanged -= _tracksChangedHandler;
+                _boundPlaybackItem.SubtitleTracks.CollectionChanged -= _tracksChangedHandler;
+            }
+            if (_chaptersChangedHandler is not null)
+            {
+                _boundPlaybackItem.ChaptersChanged -= _chaptersChangedHandler;
+            }
+        }
+
+        _boundPlaybackItem = item;
         AudioTracks.Clear();
         SubtitleTracks.Clear();
         Chapters.Clear();
+        HasChapters = false;
+        CurrentChapter = null;
+        CurrentChapterTitle = string.Empty;
+
         if (item is null) return;
 
-        void Refresh()
+        void RefreshTracks()
         {
+            if (!ReferenceEquals(_boundPlaybackItem, item)) return;
             _dispatcher.Post(() =>
             {
+                if (!ReferenceEquals(_boundPlaybackItem, item)) return;
                 AudioTracks.Clear();
                 foreach (var t in item.AudioTracks) AudioTracks.Add(t);
                 SelectedAudioTrackIndex = item.AudioTracks.SelectedIndex;
@@ -171,15 +209,50 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
                 SubtitleTracks.Clear();
                 foreach (var t in item.SubtitleTracks) SubtitleTracks.Add(t);
                 SelectedSubtitleTrackIndex = item.SubtitleTracks.SelectedIndex;
-
-                Chapters.Clear();
-                foreach (var c in item.Chapters) Chapters.Add(c);
             });
         }
 
-        item.AudioTracks.CollectionChanged += (_, _) => Refresh();
-        item.SubtitleTracks.CollectionChanged += (_, _) => Refresh();
-        Refresh();
+        void RefreshChapters()
+        {
+            if (!ReferenceEquals(_boundPlaybackItem, item)) return;
+            var snapshot = item.Chapters;
+            _dispatcher.Post(() =>
+            {
+                if (!ReferenceEquals(_boundPlaybackItem, item)) return;
+                Chapters.Clear();
+                foreach (var c in snapshot) Chapters.Add(c);
+                HasChapters = Chapters.Count > 0;
+                UpdateCurrentChapterFromPosition(Position);
+                if (CurrentChapter is null && Chapters.Count > 0)
+                    CurrentChapter = Chapters[0];
+                else if (Chapters.Count == 0)
+                    CurrentChapterTitle = string.Empty;
+            });
+        }
+
+        _tracksChangedHandler = (_, _) => RefreshTracks();
+        _chaptersChangedHandler = (_, _) => RefreshChapters();
+        item.AudioTracks.CollectionChanged += _tracksChangedHandler;
+        item.SubtitleTracks.CollectionChanged += _tracksChangedHandler;
+        item.ChaptersChanged += _chaptersChangedHandler;
+        RefreshTracks();
+        RefreshChapters();
+    }
+
+    private void UpdateCurrentChapterFromPosition(TimeSpan position)
+    {
+        if (Chapters.Count == 0) return;
+        ChapterCue? matched = null;
+        foreach (var ch in Chapters)
+        {
+            if (position >= ch.StartTime)
+                matched = ch;
+            else
+                break;
+        }
+        matched ??= Chapters[0];
+        if (!Equals(CurrentChapter, matched))
+            CurrentChapter = matched;
     }
 
     private MediaViewModel? _boundMedia;
@@ -427,6 +500,18 @@ public sealed partial class PlayerControlsViewModel : ObservableObject
     [RelayCommand]
     private void SeekToChapter(ChapterCue? chapter)
     {
-        if (chapter is not null) _playerContext.MediaPlayer?.SeekToChapter(chapter);
+        if (chapter is not null)
+        {
+            _playerContext.MediaPlayer?.SeekToChapter(chapter);
+            CurrentChapter = chapter;
+            Position = chapter.StartTime;
+            PositionSeconds = chapter.StartTime.TotalSeconds;
+        }
     }
+
+    [RelayCommand]
+    private void NextChapter() => _playerContext.MediaPlayer?.NextChapter();
+
+    [RelayCommand]
+    private void PreviousChapter() => _playerContext.MediaPlayer?.PreviousChapter();
 }
