@@ -61,13 +61,16 @@ public partial class MiniPlayerControl : UserControl
             }
 
             bool isDark = ActualThemeVariant == ThemeVariant.Dark;
-            BlurBackdrop.Source = BlurredCoverHelper.CreateBlurredBackground(bytes, isDark);
+            var blurred = BlurredCoverHelper.CreateBlurredBackground(bytes, isDark);
+            BlurOverlay.Background = blurred is not null
+                ? new ImageBrush(blurred) { Stretch = Stretch.UniformToFill }
+                : null;
         }
         else
         {
             MiniCoverImage.Source = null;
             MiniCoverImage.IsVisible = false;
-            BlurBackdrop.Source = null;
+            BlurOverlay.Background = null;
         }
     }
 

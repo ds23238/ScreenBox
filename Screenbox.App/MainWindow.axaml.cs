@@ -56,6 +56,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        if (OperatingSystem.IsWindows())
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 34;
+            WindowsDragStrip.IsVisible = true;
+        }
+
         var sp = App.Services;
         sp.GetRequiredService<AvaloniaWindowService>().Attach(this);
         sp.GetRequiredService<AvaloniaFilePickerService>().Attach(this);
@@ -197,7 +204,6 @@ public partial class MainWindow : Window
     {
         bool fullOverlay = _playerContext.Visibility == PlayerVisibilityState.Visible;
         PlayerOverlay.IsVisible = fullOverlay;
-        PlayerCaptionButtons.IsVisible = fullOverlay;
         ShellGrid.IsVisible = !fullOverlay;
         MiniPlayer.IsVisible = !fullOverlay && _playerContext.HasActiveMedia;
         if (fullOverlay) PlayerOverlay.Focus();
@@ -232,11 +238,6 @@ public partial class MainWindow : Window
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             BeginMoveDrag(e);
     }
-
-    private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    private void OnMaximizeClick(object? sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {

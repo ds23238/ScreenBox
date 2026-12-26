@@ -3,26 +3,37 @@
              xmlns:vm="using:Screenbox.Core.ViewModels"
              x:Class="Screenbox.App.Controls.MiniPlayerControl"
              x:DataType="vm:PlayerControlsViewModel">
-  <Border CornerRadius="12"
+  <UserControl.Styles>
+    <Style Selector="Button.mini-transport">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="MinWidth" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+    </Style>
+    <Style Selector="Button.mini-transport:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border x:Name="CardBorder"
+          CornerRadius="12"
           ClipToBounds="True"
           Margin="24,0,24,18"
-          Height="104"
+          MinHeight="112"
           MaxWidth="960"
           HorizontalAlignment="Stretch"
           VerticalAlignment="Bottom"
           BoxShadow="0 10 32 0 #66000000"
+          Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
           BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
           BorderThickness="1">
     <Grid>
-      <!-- Fallback translucent surface -->
-      <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Opacity="0.92" />
+      <!-- Blurred cover-art ambient glow is applied via CardBorder.Background (ImageBrush) -->
+      <Border x:Name="BlurOverlay" IsHitTestVisible="False" />
 
-      <!-- Blurred cover-art ambient glow (matches official Screenbox hero screenshots) -->
-      <Image x:Name="BlurBackdrop"
-             Stretch="UniformToFill"
-             IsHitTestVisible="False" />
-
-      <Grid ColumnDefinitions="Auto,*" Margin="10" ColumnSpacing="14">
+      <Grid ColumnDefinitions="Auto,*" Margin="12,10" ColumnSpacing="14">
         <!-- Cover thumbnail with Expand-Player overlay button -->
         <Button Grid.Column="0"
                 Command="{Binding ToggleExpandPlayerCommand}"
@@ -30,10 +41,11 @@
                 CornerRadius="8"
                 BorderThickness="0"
                 Background="Transparent"
-                Width="82"
-                Height="82"
+                Width="84"
+                Height="84"
+                VerticalAlignment="Center"
                 ToolTip.Tip="Open player">
-          <Border CornerRadius="8" ClipToBounds="True" Width="82" Height="82"
+          <Border CornerRadius="8" ClipToBounds="True" Width="84" Height="84"
                   Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
             <Grid>
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
@@ -54,7 +66,7 @@
         </Button>
 
         <!-- Title, subtitle, seekbar, transport row -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" RowSpacing="2">
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" RowSpacing="4">
           <StackPanel Grid.Row="0" Spacing="1">
             <TextBlock Text="{Binding Title}"
                        FontSize="14"
@@ -74,21 +86,22 @@
                   Minimum="0"
                   Maximum="{Binding DurationSeconds}"
                   Value="{Binding PositionSeconds, Mode=TwoWay}"
-                  Height="24"
+                  MinHeight="24"
                   Padding="0"
-                  Margin="0,-2,0,-2" />
+                  Margin="0"
+                  VerticalAlignment="Center" />
 
           <!-- Transport controls -->
-          <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-            <Button Grid.Column="0" Classes="transport" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play/Pause (Space)">
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+            <Button Grid.Column="0" Classes="mini-transport" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play/Pause (Space)">
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
                          Text="{Binding IsPlaying, Converter={StaticResource PlayPauseGlyphConverter}}"
                          FontSize="16" />
             </Button>
-            <Button Grid.Column="1" Classes="transport" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous">
+            <Button Grid.Column="1" Classes="mini-transport" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous">
               <PathIcon Data="{StaticResource IconPrev}" Width="15" Height="15" />
             </Button>
-            <Button Grid.Column="2" Classes="transport" Command="{Binding NextCommand}" ToolTip.Tip="Next">
+            <Button Grid.Column="2" Classes="mini-transport" Command="{Binding NextCommand}" ToolTip.Tip="Next">
               <PathIcon Data="{StaticResource IconNext}" Width="15" Height="15" />
             </Button>
             <TextBlock Grid.Column="3"
@@ -96,46 +109,46 @@
                        FontSize="12"
                        Opacity="0.82"
                        VerticalAlignment="Center"
-                       Margin="10,0,0,0" />
+                       Margin="8,0,0,0" />
 
             <!-- Volume -->
-            <Button Grid.Column="5" Classes="transport" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
-              <PathIcon x:Name="VolumeIcon" Data="{StaticResource IconVolume}" Width="16" Height="16" />
+            <Button Grid.Column="5" Classes="mini-transport" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
+              <PathIcon x:Name="VolumeIcon" Data="{StaticResource IconVolume}" Width="15" Height="15" />
             </Button>
             <Slider Grid.Column="6"
                     Minimum="0"
                     Maximum="1.5"
                     Value="{Binding Volume, Mode=TwoWay}"
-                    Width="92"
+                    Width="80"
                     VerticalAlignment="Center"
-                    Margin="2,0,8,0" />
+                    Margin="2,0,6,0" />
 
             <!-- Shuffle & Repeat -->
-            <Button Grid.Column="7" Classes="transport" Command="{Binding ToggleShuffleCommand}" ToolTip.Tip="Shuffle">
+            <Button Grid.Column="7" Classes="mini-transport" Command="{Binding ToggleShuffleCommand}" ToolTip.Tip="Shuffle">
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
                          Text="{Binding IsShuffleEnabled, Converter={StaticResource ShuffleGlyphConverter}}"
                          FontSize="15" />
             </Button>
-            <Button Grid.Column="8" Classes="transport" Command="{Binding CycleRepeatCommand}" ToolTip.Tip="Repeat">
+            <Button Grid.Column="8" Classes="mini-transport" Command="{Binding CycleRepeatCommand}" ToolTip.Tip="Repeat">
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
                          Text="{Binding RepeatMode, Converter={StaticResource RepeatGlyphConverter}}"
                          FontSize="15" />
             </Button>
 
             <!-- Compact / PiP -->
-            <Button Grid.Column="9" Classes="transport" Command="{Binding ToggleCompactOverlayCommand}" ToolTip.Tip="Compact overlay">
+            <Button Grid.Column="9" Classes="mini-transport" Command="{Binding ToggleCompactOverlayCommand}" ToolTip.Tip="Compact overlay">
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
                          Text="&#xEE47;"
                          FontSize="15" />
             </Button>
 
             <!-- Expand / Fullscreen -->
-            <Button Grid.Column="10" Classes="transport" Command="{Binding ToggleExpandPlayerCommand}" ToolTip.Tip="Expand player">
+            <Button Grid.Column="10" Classes="mini-transport" Command="{Binding ToggleExpandPlayerCommand}" ToolTip.Tip="Expand player">
               <PathIcon Data="{StaticResource IconFullScreen}" Width="14" Height="14" />
             </Button>
 
             <!-- More menu -->
-            <Button Grid.Column="11" Classes="transport" ToolTip.Tip="More options">
+            <Button Grid.Column="11" Classes="mini-transport" ToolTip.Tip="More options">
               <PathIcon Data="{StaticResource IconMore}" Width="15" Height="15" />
               <Button.Flyout>
                 <MenuFlyout>

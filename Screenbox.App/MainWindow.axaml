@@ -10,8 +10,6 @@
         MinWidth="840"
         MinHeight="520"
         WindowStartupLocation="CenterScreen"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="38"
         Icon="avares://Screenbox/Assets/AppIcon.png"
         DragDrop.AllowDrop="True">
   <Window.Styles>
@@ -157,20 +155,13 @@
       <Grid Grid.Column="1"
             RowDefinitions="Auto,*"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
-        <!-- Top drag bar & window caption buttons -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Height="38"
-              Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
-          <Border Grid.Column="0" Background="Transparent" />
-          <Button Grid.Column="1" Classes="titlebar-btn" Click="OnMinimizeClick" ToolTip.Tip="Minimize">
-            <PathIcon Data="{StaticResource IconMinimize}" Width="11" Height="11" />
-          </Button>
-          <Button Grid.Column="2" Classes="titlebar-btn" Click="OnMaximizeClick" ToolTip.Tip="Maximize">
-            <PathIcon Data="{StaticResource IconMaximize}" Width="11" Height="11" />
-          </Button>
-          <Button Grid.Column="3" Classes="titlebar-btn titlebar-close" Click="OnCloseClick" ToolTip.Tip="Close">
-            <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11" />
-          </Button>
-        </Grid>
+        <!-- Windows-only top drag strip (native system chrome draws Min/Max/Close) -->
+        <Border x:Name="WindowsDragStrip"
+                Grid.Row="0"
+                Height="32"
+                Background="Transparent"
+                IsVisible="False"
+                PointerPressed="OnTitleBarPointerPressed" />
 
         <!-- Page host + notification bar + floating MiniPlayer -->
         <Grid Grid.Row="1">
@@ -193,22 +184,5 @@
 
     <!-- Full-Window Player Overlay (VideoView / Audio artwork + gradient overlays) -->
     <views:PlayerPage x:Name="PlayerOverlay" IsVisible="False" />
-
-    <!-- Subtle window buttons when PlayerOverlay is open (matches PC-HeroPlayerPageVideo_Dark.png) -->
-    <StackPanel x:Name="PlayerCaptionButtons"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                IsVisible="False">
-      <Button Classes="titlebar-btn" Click="OnMinimizeClick" Foreground="White">
-        <PathIcon Data="{StaticResource IconMinimize}" Width="11" Height="11" Foreground="White" />
-      </Button>
-      <Button Classes="titlebar-btn" Click="OnMaximizeClick" Foreground="White">
-        <PathIcon Data="{StaticResource IconMaximize}" Width="11" Height="11" Foreground="White" />
-      </Button>
-      <Button Classes="titlebar-btn titlebar-close" Click="OnCloseClick" Foreground="White">
-        <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11" Foreground="White" />
-      </Button>
-    </StackPanel>
   </Grid>
 </Window>
