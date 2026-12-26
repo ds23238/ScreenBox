@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
@@ -35,7 +37,21 @@ public sealed class PlayerService : IPlayerService
         {
             if (!_coreInitialized)
             {
-                LibVLCSharp.Shared.Core.Initialize();
+                string? libvlcDir = null;
+                if (OperatingSystem.IsWindows())
+                {
+                    string arch = RuntimeInformation.ProcessArchitecture switch
+                    {
+                        Architecture.Arm64 => "win-arm64",
+                        Architecture.X86 => "win-x86",
+                        _ => "win-x64"
+                    };
+                    string candidate = Path.Combine(AppContext.BaseDirectory, "libvlc", arch);
+                    if (Directory.Exists(candidate))
+                        libvlcDir = candidate;
+                }
+
+                LibVLCSharp.Shared.Core.Initialize(libvlcDir);
                 _coreInitialized = true;
             }
         }

@@ -88,6 +88,24 @@ jobs:
           cp LICENSE NOTICE.md "$OUT_DIR/"
           tar -C dist -czf "release-assets/screenbox-${TAG}-${RID}.tar.gz" "screenbox-${RID}"
 
+          OUT_DIR_SF="dist/screenbox-${RID}-singlefile"
+          dotnet publish Screenbox.App/Screenbox.App.csproj \
+            -c Release \
+            -r "$RID" \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none \
+            -p:DebugSymbols=false \
+            -p:VersionPrefix="$VERSION_PREFIX" \
+            -p:InformationalVersion="$VERSION" \
+            -o "$OUT_DIR_SF"
+          cp packaging/linux/screenbox.desktop "$OUT_DIR_SF/"
+          cp Screenbox.App/Assets/AppIcon.png "$OUT_DIR_SF/screenbox.png"
+          cp LICENSE NOTICE.md "$OUT_DIR_SF/"
+          tar -C dist -czf "release-assets/screenbox-${TAG}-${RID}-singlefile.tar.gz" "screenbox-${RID}-singlefile"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -135,8 +153,31 @@ jobs:
             -p:VersionPrefix="$versionPrefix" `
             -p:InformationalVersion="$version" `
             -o $outDir
+          Remove-Item -Force -ErrorAction SilentlyContinue "$outDir/*.pdb"
+          if (Test-Path "$outDir/libvlc") {
+            Get-ChildItem "$outDir/libvlc" -Directory | Where-Object { $_.Name -ne $rid } | Remove-Item -Recurse -Force
+          }
           Copy-Item LICENSE, NOTICE.md -Destination $outDir
           Compress-Archive -Path $outDir -DestinationPath "release-assets/screenbox-$tag-$rid.zip" -Force
+
+          $outDirSf = "dist/screenbox-$rid-singlefile"
+          dotnet publish Screenbox.App/Screenbox.App.csproj `
+            -c Release `
+            -r $rid `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -p:VersionPrefix="$versionPrefix" `
+            -p:InformationalVersion="$version" `
+            -o $outDirSf
+          Remove-Item -Force -ErrorAction SilentlyContinue "$outDirSf/*.pdb"
+          if (Test-Path "$outDirSf/libvlc") {
+            Get-ChildItem "$outDirSf/libvlc" -Directory | Where-Object { $_.Name -ne $rid } | Remove-Item -Recurse -Force
+          }
+          Copy-Item LICENSE, NOTICE.md -Destination $outDirSf
+          Compress-Archive -Path $outDirSf -DestinationPath "release-assets/screenbox-$tag-$rid-singlefile.zip" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

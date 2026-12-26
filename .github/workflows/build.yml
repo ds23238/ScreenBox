@@ -63,6 +63,30 @@ jobs:
           path: screenbox-linux-x64.tar.gz
           retention-days: 14
 
+      - name: Publish Linux x64 (single-file)
+        run: |
+          dotnet publish Screenbox.App/Screenbox.App.csproj \
+            -c Release \
+            -r linux-x64 \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:DebugType=none \
+            -p:DebugSymbols=false \
+            -o dist/screenbox-linux-x64-singlefile
+          cp packaging/linux/screenbox.desktop dist/screenbox-linux-x64-singlefile/
+          cp Screenbox.App/Assets/AppIcon.png dist/screenbox-linux-x64-singlefile/screenbox.png
+          cp LICENSE NOTICE.md dist/screenbox-linux-x64-singlefile/
+          tar -C dist -czf screenbox-linux-x64-singlefile.tar.gz screenbox-linux-x64-singlefile
+
+      - name: Upload Linux x64 single-file artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenbox-linux-x64-singlefile
+          path: screenbox-linux-x64-singlefile.tar.gz
+          retention-days: 14
+
   build-windows:
     name: Build (Windows x64)
     runs-on: windows-latest
@@ -90,6 +114,10 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -o dist/screenbox-win-x64
+          Remove-Item -Force -ErrorAction SilentlyContinue dist/screenbox-win-x64/*.pdb
+          if (Test-Path dist/screenbox-win-x64/libvlc) {
+            Get-ChildItem dist/screenbox-win-x64/libvlc -Directory | Where-Object { $_.Name -ne 'win-x64' } | Remove-Item -Recurse -Force
+          }
           Copy-Item LICENSE, NOTICE.md -Destination dist/screenbox-win-x64/
           Compress-Archive -Path dist/screenbox-win-x64 -DestinationPath screenbox-win-x64.zip -Force
 
@@ -98,4 +126,30 @@ jobs:
         with:
           name: screenbox-win-x64
           path: screenbox-win-x64.zip
+          retention-days: 14
+
+      - name: Publish Windows x64 (single-file)
+        shell: pwsh
+        run: |
+          dotnet publish Screenbox.App/Screenbox.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o dist/screenbox-win-x64-singlefile
+          Remove-Item -Force -ErrorAction SilentlyContinue dist/screenbox-win-x64-singlefile/*.pdb
+          if (Test-Path dist/screenbox-win-x64-singlefile/libvlc) {
+            Get-ChildItem dist/screenbox-win-x64-singlefile/libvlc -Directory | Where-Object { $_.Name -ne 'win-x64' } | Remove-Item -Recurse -Force
+          }
+          Copy-Item LICENSE, NOTICE.md -Destination dist/screenbox-win-x64-singlefile/
+          Compress-Archive -Path dist/screenbox-win-x64-singlefile -DestinationPath screenbox-win-x64-singlefile.zip -Force
+
+      - name: Upload Windows x64 single-file artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenbox-win-x64-singlefile
+          path: screenbox-win-x64-singlefile.zip
           retention-days: 14
