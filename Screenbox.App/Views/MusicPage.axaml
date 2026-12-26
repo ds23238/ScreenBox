@@ -2,17 +2,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sbui="using:Screenbox.UI.Controls"
              xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.MusicPage"
              x:DataType="vm:LibraryPagesViewModel">
   <Grid RowDefinitions="Auto,*" Margin="32,20,32,0">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,14">
-      <TextBlock Grid.Column="0" Text="Music" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Play all" Command="{Binding PlayAllSongsCommand}" Padding="14,7" />
-      <Button Grid.Column="2" Content="Shuffle all" Command="{Binding ShuffleAllSongsCommand}" Padding="14,7" />
+      <TextBlock Grid.Column="0" Text="{loc:Loc Music, Fallback='Music'}" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="{loc:Loc Play, Fallback='Play all'}" Command="{Binding PlayAllSongsCommand}" Padding="14,7" />
+      <Button Grid.Column="2" Content="{loc:Loc ShuffleAndPlay, Fallback='Shuffle all'}" Command="{Binding ShuffleAllSongsCommand}" Padding="14,7" />
     </Grid>
 
     <TabControl Grid.Row="1">
-      <TabItem Header="Songs">
+      <TabItem Header="{loc:Loc Songs, Fallback='Songs'}">
         <Grid Margin="0,12,0,120">
           <ListBox ItemsSource="{Binding Library.Songs}" Background="Transparent" DoubleTapped="OnSongDoubleTapped">
             <ListBox.ItemTemplate>
@@ -29,11 +30,11 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <sbui:ContentUnavailableView Glyph="&#xE8D6;" Title="No songs found" Description="Add a music folder in Settings or open audio files directly." IsVisible="{Binding !Library.Songs.Count}" />
+          <sbui:ContentUnavailableView Glyph="&#xE8D6;" Title="{loc:Loc NoMusicPanelHeader, Fallback='No songs found'}" Description="{loc:Loc NoMusicPanelSubtext, Fallback='Add a music folder in Settings or open audio files directly.'}" IsVisible="{Binding !Library.Songs.Count}" />
         </Grid>
       </TabItem>
 
-      <TabItem Header="Albums">
+      <TabItem Header="{loc:Loc Albums, Fallback='Albums'}">
         <ScrollViewer Margin="0,12,0,120">
           <Panel>
             <ItemsControl ItemsSource="{Binding Library.Albums}">
@@ -48,12 +49,12 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <sbui:ContentUnavailableView Glyph="&#xE93C;" Title="No albums found" IsVisible="{Binding !Library.Albums.Count}" />
+            <sbui:ContentUnavailableView Glyph="&#xE93C;" Title="{loc:Loc AlbumsCount_None, Fallback='No albums found'}" IsVisible="{Binding !Library.Albums.Count}" />
           </Panel>
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Artists">
+      <TabItem Header="{loc:Loc Artists, Fallback='Artists'}">
         <ScrollViewer Margin="0,12,0,120">
           <Panel>
             <ItemsControl ItemsSource="{Binding Library.Artists}">
@@ -68,7 +69,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <sbui:ContentUnavailableView Glyph="&#xE77B;" Title="No artists found" IsVisible="{Binding !Library.Artists.Count}" />
+            <sbui:ContentUnavailableView Glyph="&#xE77B;" Title="{loc:Loc NoMusicPanelHeader, Fallback='No artists found'}" IsVisible="{Binding !Library.Artists.Count}" />
           </Panel>
         </ScrollViewer>
       </TabItem>

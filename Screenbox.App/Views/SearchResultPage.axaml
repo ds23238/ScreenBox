@@ -2,15 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sbui="using:Screenbox.UI.Controls"
              xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.SearchResultPage"
              x:DataType="vm:LibraryPagesViewModel">
   <ScrollViewer Padding="32,20,32,140">
     <StackPanel Spacing="22">
-      <TextBlock Text="Search results" FontSize="30" FontWeight="Bold" />
-      <TextBlock Text="{Binding SearchQuery, StringFormat='Showing results for &quot;{0}&quot;'}" Opacity="0.72" />
+      <TextBlock Text="{loc:Loc SearchBoxPlaceholderText, Fallback='Search results'}" FontSize="30" FontWeight="Bold" />
+      <TextBlock Text="{Binding SearchQuery}" Opacity="0.72" />
 
       <StackPanel Spacing="10" IsVisible="{Binding SearchSongs.Count}">
-        <TextBlock Text="Songs" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="{loc:Loc Songs, Fallback='Songs'}" FontSize="20" FontWeight="SemiBold" />
         <ItemsControl ItemsSource="{Binding SearchSongs}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MediaViewModel">
@@ -26,7 +27,7 @@
       </StackPanel>
 
       <StackPanel Spacing="10" IsVisible="{Binding SearchVideos.Count}">
-        <TextBlock Text="Videos" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="{loc:Loc Videos, Fallback='Videos'}" FontSize="20" FontWeight="SemiBold" />
         <ItemsControl ItemsSource="{Binding SearchVideos}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>

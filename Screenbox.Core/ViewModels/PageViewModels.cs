@@ -167,6 +167,18 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
             FolderItems.Add(item);
     }
 
+    public async Task LoadFolderAsync(string path)
+    {
+        CurrentFolderPath = path;
+        var items = await Task.Run(() => FilesService.ListDirectory(path, includeUnsupportedFiles: false));
+        if (!string.Equals(CurrentFolderPath, path, StringComparison.Ordinal))
+            return;
+
+        FolderItems.Clear();
+        foreach (var item in items)
+            FolderItems.Add(item);
+    }
+
     public async Task LoadPlaylistAsync(PlaylistViewModel playlist)
     {
         SelectedPlaylist = playlist;

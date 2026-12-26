@@ -225,7 +225,10 @@ public class CoreServicesTests
                 """);
 
             var res = new ReswResourceService(dir);
+            int changedCount = 0;
+            res.LanguageChanged += (_, _) => changedCount++;
             res.SetLanguage("de-DE");
+            await Assert.That(changedCount).IsEqualTo(1);
             await Assert.That(res.GetString("Home")).IsEqualTo("Startseite");
             await Assert.That(res.GetString("OnlyEnglish")).IsEqualTo("Fallback Value");
             await Assert.That(res.GetString("NonExistent", "Default")).IsEqualTo("Default");

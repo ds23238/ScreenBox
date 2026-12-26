@@ -3,26 +3,37 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
 
 namespace Screenbox.Core.Services;
 
 /// <summary>
-/// Loads upstream .resw XML localization files directly with automatic fallback to en-US,
-/// enabling all translated languages from Screenbox without Windows PRI/ReswPlus tooling.
+/// Loads upstream .resw XML localization files from embedded assembly resources (with optional
+/// disk override from a Strings directory) and automatic fallback to en-US, enabling all translated
+/// languages from Screenbox without Windows PRI/ReswPlus tooling.
 /// </summary>
 public sealed class ReswResourceService : IResourceService
 {
-    private readonly string _stringsRoot;
+    private const string EmbeddedPrefix = "Screenbox.Strings.";
+    private const string EmbeddedSuffix = ".Resources.resw";
+
+    private readonly string? _stringsRoot;
+    private readonly Assembly? _resourceAssembly;
+    private readonly Dictionary<string, string> _embeddedResources = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, string>> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _availableLanguages = [];
     private string _currentLanguage = "en-US";
 
-    public ReswResourceService(string? stringsRoot = null)
+    public event EventHandler? LanguageChanged;
+
+    public ReswResourceService(string? stringsRoot = null, Assembly? resourceAssembly = null)
     {
         _stringsRoot = stringsRoot ?? Path.Combine(AppContext.BaseDirectory, "Strings");
+        _resourceAssembly = resourceAssembly ?? (stringsRoot is null ? Assembly.GetEntryAssembly() : null);
+
         DiscoverLanguages();
-        string sysLang = CultureInfo.CurrentUICulture.Name;
+        string sysLang = DetectSystemLanguageTag();
         SetLanguage(FindBestMatch(sysLang) ?? "en-US");
     }
 
@@ -32,12 +43,13 @@ public sealed class ReswResourceService : IResourceService
     public void SetLanguage(string? languageTag)
     {
         string target = string.IsNullOrWhiteSpace(languageTag)
-            ? FindBestMatch(CultureInfo.CurrentUICulture.Name) ?? "en-US"
+            ? FindBestMatch(DetectSystemLanguageTag()) ?? "en-US"
             : FindBestMatch(languageTag) ?? "en-US";
 
         _currentLanguage = target;
         EnsureLoaded("en-US");
         EnsureLoaded(_currentLanguage);
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public string GetString(string key, string? fallback = null)
@@ -56,20 +68,67 @@ public sealed class ReswResourceService : IResourceService
         return fallback ?? key;
     }
 
-    private void DiscoverLanguages()
+    private static string DetectSystemLanguageTag()
     {
-        if (!Directory.Exists(_stringsRoot))
+        string ui = CultureInfo.CurrentUICulture.Name;
+        if (!string.IsNullOrWhiteSpace(ui))
+            return ui;
+
+        string? env = Environment.GetEnvironmentVariable("LC_ALL")
+            ?? Environment.GetEnvironmentVariable("LC_MESSAGES")
+            ?? Environment.GetEnvironmentVariable("LANG");
+        if (!string.IsNullOrWhiteSpace(env))
         {
-            _availableLanguages.Add("en-US");
-            return;
+            string normalized = env.Split('.', '@')[0].Replace('_', '-').Trim();
+            if (!string.IsNullOrWhiteSpace(normalized) &&
+                !normalized.Equals("C", StringComparison.OrdinalIgnoreCase) &&
+                !normalized.Equals("POSIX", StringComparison.OrdinalIgnoreCase))
+            {
+                return normalized;
+            }
         }
 
-        foreach (string dir in Directory.EnumerateDirectories(_stringsRoot).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+        return CultureInfo.CurrentCulture.Name;
+    }
+
+    private void DiscoverLanguages()
+    {
+        HashSet<string> discovered = new(StringComparer.OrdinalIgnoreCase);
+
+        if (_resourceAssembly is not null)
         {
-            if (File.Exists(Path.Combine(dir, "Resources.resw")))
+            foreach (string resName in _resourceAssembly.GetManifestResourceNames())
             {
-                _availableLanguages.Add(Path.GetFileName(dir));
+                if (resName.StartsWith(EmbeddedPrefix, StringComparison.OrdinalIgnoreCase) &&
+                    resName.EndsWith(EmbeddedSuffix, StringComparison.OrdinalIgnoreCase) &&
+                    resName.Length > EmbeddedPrefix.Length + EmbeddedSuffix.Length)
+                {
+                    string lang = resName.Substring(
+                        EmbeddedPrefix.Length,
+                        resName.Length - EmbeddedPrefix.Length - EmbeddedSuffix.Length);
+                    if (!string.IsNullOrWhiteSpace(lang))
+                    {
+                        _embeddedResources[lang] = resName;
+                        discovered.Add(lang);
+                    }
+                }
             }
+        }
+
+        if (!string.IsNullOrEmpty(_stringsRoot) && Directory.Exists(_stringsRoot))
+        {
+            foreach (string dir in Directory.EnumerateDirectories(_stringsRoot))
+            {
+                if (File.Exists(Path.Combine(dir, "Resources.resw")))
+                {
+                    discovered.Add(Path.GetFileName(dir));
+                }
+            }
+        }
+
+        foreach (string lang in discovered.OrderBy(l => l, StringComparer.OrdinalIgnoreCase))
+        {
+            _availableLanguages.Add(lang);
         }
 
         if (_availableLanguages.Count == 0)
@@ -82,10 +141,11 @@ public sealed class ReswResourceService : IResourceService
     {
         if (string.IsNullOrWhiteSpace(tag)) return null;
 
-        string? exact = _availableLanguages.FirstOrDefault(l => l.Equals(tag, StringComparison.OrdinalIgnoreCase));
+        string normalized = tag.Replace('_', '-').Trim();
+        string? exact = _availableLanguages.FirstOrDefault(l => l.Equals(normalized, StringComparison.OrdinalIgnoreCase));
         if (exact is not null) return exact;
 
-        string prefix = tag.Split('-')[0];
+        string prefix = normalized.Split('-')[0];
         return _availableLanguages.FirstOrDefault(l =>
             l.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
             l.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase));
@@ -97,20 +157,34 @@ public sealed class ReswResourceService : IResourceService
             return existing;
 
         Dictionary<string, string> dict = new(StringComparer.OrdinalIgnoreCase);
-        string path = Path.Combine(_stringsRoot, lang, "Resources.resw");
-        if (File.Exists(path))
+
+        bool loaded = false;
+        if (!string.IsNullOrEmpty(_stringsRoot))
+        {
+            string path = Path.Combine(_stringsRoot, lang, "Resources.resw");
+            if (File.Exists(path))
+            {
+                try
+                {
+                    ParseResw(XDocument.Load(path), dict);
+                    loaded = true;
+                }
+                catch
+                {
+                    // Fall back to embedded resource or empty dict if malformed
+                }
+            }
+        }
+
+        if (!loaded && _resourceAssembly is not null &&
+            _embeddedResources.TryGetValue(lang, out string? resName))
         {
             try
             {
-                XDocument doc = XDocument.Load(path);
-                foreach (XElement data in doc.Descendants("data"))
+                using Stream? stream = _resourceAssembly.GetManifestResourceStream(resName);
+                if (stream is not null)
                 {
-                    string? name = data.Attribute("name")?.Value;
-                    string? value = data.Element("value")?.Value;
-                    if (!string.IsNullOrEmpty(name) && value is not null)
-                    {
-                        dict[name] = value;
-                    }
+                    ParseResw(XDocument.Load(stream), dict);
                 }
             }
             catch
@@ -121,5 +195,18 @@ public sealed class ReswResourceService : IResourceService
 
         _cache[lang] = dict;
         return dict;
+    }
+
+    private static void ParseResw(XDocument doc, Dictionary<string, string> dict)
+    {
+        foreach (XElement data in doc.Descendants("data"))
+        {
+            string? name = data.Attribute("name")?.Value;
+            string? value = data.Element("value")?.Value;
+            if (!string.IsNullOrEmpty(name) && value is not null)
+            {
+                dict[name] = value;
+            }
+        }
     }
 }

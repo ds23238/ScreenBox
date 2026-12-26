@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
+using Screenbox.App.Localization;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 
@@ -22,17 +23,17 @@ public static class AppDialogs
             Spacing = 8,
             Children =
             {
-                new TextBlock { Text = "Enter a media URL or network stream address:", Opacity = 0.85 },
+                new TextBlock { Text = Localizer.Get("OpenUrlPlaceholder", "Enter a media URL or network stream address:"), Opacity = 0.85 },
                 box
             }
         };
 
         var dialog = new FAContentDialog
         {
-            Title = "Open URL",
+            Title = Localizer.Get("OpenUrl", "Open URL"),
             Content = panel,
-            PrimaryButtonText = "Open",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Localizer.Get("Open", "Open"),
+            CloseButtonText = Localizer.Get("Cancel", "Cancel"),
             DefaultButton = FAContentDialogButton.Primary
         };
 
@@ -45,7 +46,7 @@ public static class AppDialogs
         return null;
     }
 
-    public static async Task<string?> ShowTextInputDialogAsync(Window owner, string title, string prompt, string initialValue = "", string primaryButton = "Save")
+    public static async Task<string?> ShowTextInputDialogAsync(Window owner, string title, string prompt, string initialValue = "", string? primaryButton = null)
     {
         var box = new TextBox
         {
@@ -66,8 +67,8 @@ public static class AppDialogs
         {
             Title = title,
             Content = panel,
-            PrimaryButtonText = primaryButton,
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = primaryButton ?? Localizer.Get("Create", "Save"),
+            CloseButtonText = Localizer.Get("Cancel", "Cancel"),
             DefaultButton = FAContentDialogButton.Primary
         };
 
@@ -77,14 +78,14 @@ public static class AppDialogs
             : null;
     }
 
-    public static async Task<bool> ShowConfirmDialogAsync(Window owner, string title, string message, string confirmText = "Delete")
+    public static async Task<bool> ShowConfirmDialogAsync(Window owner, string title, string message, string? confirmText = null)
     {
         var dialog = new FAContentDialog
         {
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 },
-            PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = confirmText ?? Localizer.Get("Delete", "Delete"),
+            CloseButtonText = Localizer.Get("Cancel", "Cancel"),
             DefaultButton = FAContentDialogButton.Close
         };
         return await dialog.ShowAsync(owner) == FAContentDialogResult.Primary;
@@ -108,30 +109,30 @@ public static class AppDialogs
             });
         }
 
-        AddRow("Title", info?.Title);
-        AddRow("Location", location);
+        AddRow(Localizer.Get("PropertyTitle", "Title"), info?.Title);
+        AddRow(Localizer.Get("PropertyFileLocation", "Location"), location);
         if (info is not null)
         {
-            AddRow("Format", info.ContainerFormat);
-            AddRow("File size", info.FileSize > 0 ? FilesHelpers.FormatFileSize(info.FileSize) : null);
-            AddRow("Duration", info.Duration > TimeSpan.Zero ? FilesHelpers.FormatDuration(info.Duration) : null);
-            AddRow("Artist", info.Music.Artist);
-            AddRow("Album", info.Music.Album);
-            AddRow("Genre", info.Music.Genre);
-            AddRow("Year", info.Music.Year > 0 ? info.Music.Year.ToString() : null);
-            AddRow("Resolution", info.Video.Width > 0 ? $"{info.Video.Width} × {info.Video.Height}" : null);
+            AddRow(Localizer.Get("PropertyFileType", "Format"), info.ContainerFormat);
+            AddRow(Localizer.Get("PropertySize", "File size"), info.FileSize > 0 ? FilesHelpers.FormatFileSize(info.FileSize) : null);
+            AddRow(Localizer.Get("PropertyLength", "Duration"), info.Duration > TimeSpan.Zero ? FilesHelpers.FormatDuration(info.Duration) : null);
+            AddRow(Localizer.Get("PropertyContributingArtists", "Artist"), info.Music.Artist);
+            AddRow(Localizer.Get("PropertyAlbum", "Album"), info.Music.Album);
+            AddRow(Localizer.Get("PropertyGenre", "Genre"), info.Music.Genre);
+            AddRow(Localizer.Get("PropertyYear", "Year"), info.Music.Year > 0 ? info.Music.Year.ToString() : null);
+            AddRow(Localizer.Get("PropertyResolution", "Resolution"), info.Video.Width > 0 ? $"{info.Video.Width} × {info.Video.Height}" : null);
             AddRow("Frame rate", info.Video.FrameRate > 0 ? $"{info.Video.FrameRate:0.##} fps" : null);
             AddRow("Video codec", info.Video.VideoCodec);
             AddRow("Audio codec", info.Video.AudioCodec);
             uint br = info.Video.Bitrate > 0 ? info.Video.Bitrate : info.Music.Bitrate;
-            AddRow("Bitrate", br > 0 ? $"{br} kbps" : null);
+            AddRow(Localizer.Get("PropertyBitRate", "Bitrate"), br > 0 ? $"{br} kbps" : null);
         }
 
         var dialog = new FAContentDialog
         {
-            Title = "Properties",
+            Title = Localizer.Get("Properties", "Properties"),
             Content = new ScrollViewer { Content = grid, MaxHeight = 460 },
-            CloseButtonText = "Close"
+            CloseButtonText = Localizer.Get("Close", "Close")
         };
         await dialog.ShowAsync(owner);
     }
@@ -160,7 +161,7 @@ public static class AppDialogs
             Title = title,
             Content = panel,
             PrimaryButtonText = "Sign in",
-            CloseButtonText = "Cancel",
+            CloseButtonText = Localizer.Get("Cancel", "Cancel"),
             DefaultButton = FAContentDialogButton.Primary
         };
 

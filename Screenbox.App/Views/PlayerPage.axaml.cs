@@ -1,17 +1,16 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
-using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using Screenbox.Core.Enums;
-using Screenbox.Core.Playback;
 using Screenbox.Core.ViewModels;
 using Screenbox.UI.Helpers;
 
@@ -21,6 +20,9 @@ public partial class PlayerPage : UserControl
 {
     private PlayerControlsViewModel? _vm;
     private readonly DispatcherTimer _hideTimer;
+    private byte[]? _lastThumbBytes;
+    private bool _lastDarkTheme;
+    private int _artVersion;
 
     public long RenderedVideoFrames => VideoSurface.RenderedFrameCount;
 
@@ -38,15 +40,18 @@ public partial class PlayerPage : UserControl
         };
 
         DataContextChanged += OnDataContextChanged;
+        ActualThemeVariantChanged += (_, _) => UpdateArtwork(force: true);
         PointerMoved += (_, _) => ShowOverlaysTemporarily();
         DoubleTapped += (_, e) =>
         {
-            if (e.Source == VideoSurface || e.Source == AudioOnlyPanel)
+            if (e.Source == VideoSurface || e.Source == RootGrid || e.Source == AudioBackdropLayer)
                 _vm?.ToggleFullScreenCommand.Execute(null);
         };
 
         PlayerSeekSlider.AddHandler(PointerPressedEvent, (_, _) => _vm?.BeginSeek(), RoutingStrategies.Tunnel);
         PlayerSeekSlider.AddHandler(PointerReleasedEvent, (_, _) => _vm?.EndSeek(PlayerSeekSlider.Value), RoutingStrategies.Tunnel);
+
+        Classes.Add("audio-mode");
     }
 
     public void ForceShowOverlays()
@@ -84,7 +89,7 @@ public partial class PlayerPage : UserControl
             _vm.PlayerContext.PropertyChanged += OnPlayerContextChanged;
             AttachNativePlayer();
             UpdateAudioOnlyState();
-            UpdateArtwork();
+            UpdateArtwork(force: true);
             UpdateVolumeIcon();
         }
     }
@@ -92,7 +97,7 @@ public partial class PlayerPage : UserControl
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PlayerControlsViewModel.ThumbnailBytes))
-            UpdateArtwork();
+            UpdateArtwork(force: false);
         else if (e.PropertyName == nameof(PlayerControlsViewModel.IsMuted))
             UpdateVolumeIcon();
     }
@@ -113,33 +118,71 @@ public partial class PlayerPage : UserControl
     private void UpdateAudioOnlyState()
     {
         bool audioOnly = _vm?.PlayerContext.IsAudioOnly ?? true;
-        AudioOnlyPanel.IsVisible = audioOnly;
+        Classes.Set("audio-mode", audioOnly);
+        Classes.Set("video-mode", !audioOnly);
+
+        AudioBackdropLayer.IsVisible = audioOnly;
+        AlbumArtPanel.IsVisible = audioOnly;
         VideoSurface.IsVisible = !audioOnly;
-        if (audioOnly) SetOverlaysVisible(true);
+
+        if (audioOnly)
+        {
+            SetOverlaysVisible(true);
+            UpdateArtwork(force: false);
+        }
     }
 
-    private void UpdateArtwork()
+    private void UpdateArtwork(bool force)
     {
-        if (_vm?.ThumbnailBytes is { Length: > 0 } bytes)
-        {
-            try
-            {
-                using MemoryStream ms = new(bytes);
-                AudioCoverImage.Source = new Bitmap(ms);
-                AudioCoverImage.IsVisible = true;
-            }
-            catch
-            {
-                AudioCoverImage.IsVisible = false;
-            }
-            AudioBlurBackdrop.Source = BlurredCoverHelper.CreateBlurredBackground(bytes, darkTheme: true);
-        }
-        else
+        byte[]? bytes = _vm?.ThumbnailBytes;
+        bool isDark = ActualThemeVariant == ThemeVariant.Dark;
+        if (!force && ReferenceEquals(_lastThumbBytes, bytes) && _lastDarkTheme == isDark)
+            return;
+
+        _lastThumbBytes = bytes;
+        _lastDarkTheme = isDark;
+        int version = ++_artVersion;
+
+        if (bytes is not { Length: > 0 })
         {
             AudioCoverImage.Source = null;
             AudioCoverImage.IsVisible = false;
-            AudioBlurBackdrop.Source = null;
+            AlbumArtGlyph.IsVisible = true;
+            AudioBackdropLayer.Background = null;
+            return;
         }
+
+        if (Screenbox.UI.Helpers.BitmapCache.TryGetCachedThumbnail(bytes, 512, out var cachedCover) &&
+            BlurredCoverHelper.TryGetCachedBlurredBackground(bytes, isDark, fullWindow: true, out var cachedBlur))
+        {
+            AudioCoverImage.Source = cachedCover;
+            AudioCoverImage.IsVisible = cachedCover is not null;
+            AlbumArtGlyph.IsVisible = cachedCover is null;
+            AudioBackdropLayer.Background = cachedBlur is not null
+                ? new ImageBrush(cachedBlur) { Stretch = Stretch.UniformToFill }
+                : null;
+            return;
+        }
+
+        _ = Task.Run(() => (
+            Cover: Screenbox.UI.Helpers.BitmapCache.GetOrDecodeThumbnail(bytes, 512),
+            Blur: BlurredCoverHelper.CreateBlurredBackground(bytes, isDark, fullWindow: true)
+        )).ContinueWith(task =>
+        {
+            var (cover, blur) = task.Result;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_artVersion != version || !ReferenceEquals(_vm?.ThumbnailBytes, bytes))
+                    return;
+
+                AudioCoverImage.Source = cover;
+                AudioCoverImage.IsVisible = cover is not null;
+                AlbumArtGlyph.IsVisible = cover is null;
+                AudioBackdropLayer.Background = blur is not null
+                    ? new ImageBrush(blur) { Stretch = Stretch.UniformToFill }
+                    : null;
+            });
+        }, TaskScheduler.Default);
     }
 
     private void UpdateVolumeIcon()
@@ -185,6 +228,9 @@ public partial class PlayerPage : UserControl
         if (sender is MenuItem mi && mi.Tag is string s && Enum.TryParse<VideoTransform>(s, out var transform))
             _vm?.SetVideoTransformCommand.Execute(transform);
     }
+
+    private void OnClearQueueClick(object? sender, RoutedEventArgs e) =>
+        _vm?.Queue.ClearQueue();
 
     private void OnQueueItemDoubleTapped(object? sender, TappedEventArgs e)
     {

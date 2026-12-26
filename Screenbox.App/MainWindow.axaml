@@ -3,6 +3,7 @@
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:controls="using:Screenbox.App.Controls"
         xmlns:views="using:Screenbox.App.Views"
+        xmlns:loc="using:Screenbox.App.Localization"
         x:Class="Screenbox.App.MainWindow"
         Title="Screenbox"
         Width="1280"
@@ -46,7 +47,7 @@
           <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" Height="36" ColumnSpacing="8"
                 Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
             <Button x:Name="BackButton" Grid.Column="0" Classes="transport" MinWidth="32" MinHeight="30" Padding="6"
-                    Click="OnBackClick" ToolTip.Tip="Back">
+                    Click="OnBackClick" ToolTip.Tip="{loc:Loc Back, Fallback='Back'}">
               <PathIcon Data="{StaticResource IconBack}" Width="14" Height="14" />
             </Button>
             <Image Grid.Column="1" Source="avares://Screenbox/Assets/ScreenboxLogo.png"
@@ -58,12 +59,12 @@
           <!-- Hamburger + Search box -->
           <StackPanel Grid.Row="1" Spacing="10" Margin="0,6,0,14">
             <Button Classes="transport" HorizontalAlignment="Left" MinWidth="36" MinHeight="32" Padding="8"
-                    Click="OnTogglePaneClick" ToolTip.Tip="Toggle navigation">
+                    Click="OnTogglePaneClick" ToolTip.Tip="{loc:Loc Options, Fallback='Toggle navigation'}">
               <PathIcon Data="{StaticResource IconMenu}" Width="16" Height="16" />
             </Button>
             <Grid x:Name="SearchBoxContainer">
               <TextBox x:Name="SearchBox"
-                       PlaceholderText="Search"
+                       PlaceholderText="{loc:Loc SearchBoxPlaceholderText, Fallback='Search'}"
                        CornerRadius="6"
                        Padding="10,6,32,6"
                        KeyDown="OnSearchKeyDown" />
@@ -80,7 +81,7 @@
               <Button x:Name="NavHome" Classes="nav-item active" Click="OnNavClick" Tag="Home">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <PathIcon Data="{StaticResource IconHome}" Width="16" Height="16" />
-                  <TextBlock Classes="nav-label" Text="Home" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc Home, Fallback='Home'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -90,7 +91,7 @@
               <Button x:Name="NavMusic" Classes="nav-item" Click="OnNavClick" Tag="Music">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE8D6;" FontSize="16" VerticalAlignment="Center" Width="16" TextAlignment="Center" />
-                  <TextBlock Classes="nav-label" Text="Music" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc Music, Fallback='Music'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -100,7 +101,7 @@
               <Button x:Name="NavVideos" Classes="nav-item" Click="OnNavClick" Tag="Videos">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE8B2;" FontSize="16" VerticalAlignment="Center" Width="16" TextAlignment="Center" />
-                  <TextBlock Classes="nav-label" Text="Videos" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc Videos, Fallback='Videos'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -110,7 +111,7 @@
               <Button x:Name="NavNetwork" Classes="nav-item" Click="OnNavClick" Tag="Network">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <PathIcon Data="{StaticResource IconNetwork}" Width="16" Height="16" />
-                  <TextBlock Classes="nav-label" Text="Network" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc Network, Fallback='Network'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -120,7 +121,7 @@
               <Button x:Name="NavPlaylists" Classes="nav-item" Click="OnNavClick" Tag="Playlists">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xF00A8;" FontSize="16" VerticalAlignment="Center" Width="16" TextAlignment="Center" />
-                  <TextBlock Classes="nav-label" Text="Playlists" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc Playlists, Fallback='Playlists'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -132,7 +133,7 @@
               <Button x:Name="NavPlayQueue" Classes="nav-item" Click="OnNavClick" Tag="PlayQueue">
                 <StackPanel Orientation="Horizontal" Spacing="14">
                   <PathIcon Data="{StaticResource IconQueue}" Width="16" Height="16" />
-                  <TextBlock Classes="nav-label" Text="Play queue" VerticalAlignment="Center" />
+                  <TextBlock Classes="nav-label" Text="{loc:Loc PlayQueue, Fallback='Play queue'}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </Grid>
@@ -144,7 +145,7 @@
             <Button x:Name="NavSettings" Classes="nav-item" Click="OnNavClick" Tag="Settings">
               <StackPanel Orientation="Horizontal" Spacing="14">
                 <PathIcon Data="{StaticResource IconSettings}" Width="16" Height="16" />
-                <TextBlock Classes="nav-label" Text="Settings" VerticalAlignment="Center" />
+                <TextBlock Classes="nav-label" Text="{loc:Loc Settings, Fallback='Settings'}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
           </Grid>
@@ -165,7 +166,7 @@
 
         <!-- Page host + notification bar + floating MiniPlayer -->
         <Grid Grid.Row="1">
-          <ContentControl x:Name="PageHost" />
+          <Grid x:Name="PageHost" />
 
           <ui:FAInfoBar x:Name="NotificationBar"
                       VerticalAlignment="Top"

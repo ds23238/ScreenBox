@@ -3,6 +3,7 @@
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:sbui="using:Screenbox.UI.Controls"
              xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.HomePage"
              x:DataType="vm:HomeViewModel">
   <ScrollViewer Padding="32,20,32,140">
@@ -10,7 +11,7 @@
       <!-- Header row: "Home" + SplitButton "Open file(s)" (matches PC-HeroHomePage-Dark/Light.png) -->
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0"
-                   Text="Home"
+                   Text="{loc:Loc Home, Fallback='Home'}"
                    FontSize="30"
                    FontWeight="Bold"
                    VerticalAlignment="Center" />
@@ -21,13 +22,13 @@
                      Padding="14,7">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE838;" FontSize="15" VerticalAlignment="Center" />
-            <TextBlock Text="Open file(s)" VerticalAlignment="Center" />
+            <TextBlock Text="{loc:Loc OpenFiles, Fallback='Open file(s)'}" VerticalAlignment="Center" />
           </StackPanel>
           <SplitButton.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem Header="Open file(s)" Command="{Binding OpenFilesCommand}" />
-              <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
-              <MenuItem Header="Open URL..." Click="OnOpenUrlClick" />
+              <MenuItem Header="{loc:Loc OpenFiles, Fallback='Open file(s)'}" Command="{Binding OpenFilesCommand}" />
+              <MenuItem Header="{loc:Loc OpenFolder, Fallback='Open folder'}" Command="{Binding OpenFolderCommand}" />
+              <MenuItem Header="{loc:Loc OpenUrl, Fallback='Open URL...'}" Click="OnOpenUrlClick" />
             </MenuFlyout>
           </SplitButton.Flyout>
         </SplitButton>
@@ -36,9 +37,9 @@
       <!-- Recent section -->
       <StackPanel Spacing="14">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Text="Recent" FontSize="20" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="0" Text="{loc:Loc Recent, Fallback='Recent'}" FontSize="20" FontWeight="SemiBold" />
           <Button Grid.Column="1"
-                  Content="Clear history"
+                  Content="{loc:Loc Clear, Fallback='Clear'}"
                   Command="{Binding ClearRecentCommand}"
                   IsVisible="{Binding HasRecent}"
                   Background="Transparent"
@@ -64,12 +65,12 @@
                       Tag="{Binding}">
                 <Button.ContextFlyout>
                   <MenuFlyout>
-                    <MenuItem Header="Play" Click="OnRecentPlayClick" Tag="{Binding}" />
-                    <MenuItem Header="Play next" Click="OnRecentPlayNextClick" Tag="{Binding}" />
-                    <MenuItem Header="Add to queue" Click="OnRecentAddQueueClick" Tag="{Binding}" />
+                    <MenuItem Header="{loc:Loc Play, Fallback='Play'}" Click="OnRecentPlayClick" Tag="{Binding}" />
+                    <MenuItem Header="{loc:Loc PlayNext, Fallback='Play next'}" Click="OnRecentPlayNextClick" Tag="{Binding}" />
+                    <MenuItem Header="{loc:Loc AddToQueue, Fallback='Add to queue'}" Click="OnRecentAddQueueClick" Tag="{Binding}" />
                     <Separator />
-                    <MenuItem Header="Open in file manager" Click="OnRecentOpenLocationClick" Tag="{Binding}" />
-                    <MenuItem Header="Remove from recent" Click="OnRecentRemoveClick" Tag="{Binding}" />
+                    <MenuItem Header="{loc:Loc OpenFileLocation, Fallback='Open in file manager'}" Click="OnRecentOpenLocationClick" Tag="{Binding}" />
+                    <MenuItem Header="{loc:Loc Remove, Fallback='Remove'}" Click="OnRecentRemoveClick" Tag="{Binding}" />
                   </MenuFlyout>
                 </Button.ContextFlyout>
                 <sbui:MediaCard Title="{Binding Media.Title}"
@@ -84,8 +85,8 @@
         </ItemsControl>
 
         <sbui:ContentUnavailableView Glyph="&#xE8B2;"
-                                     Title="No recent media yet"
-                                     Description="Open a video, audio file, folder, or network stream to start playing."
+                                     Title="{loc:Loc WelcomePanelHeader, Fallback='Welcome to Screenbox'}"
+                                     Description="{loc:Loc WelcomePanelSubtext, Fallback='Open a video, audio file, folder, or network stream to start playing.'}"
                                      IsVisible="{Binding !HasRecent}"
                                      Margin="0,48,0,0" />
       </StackPanel>

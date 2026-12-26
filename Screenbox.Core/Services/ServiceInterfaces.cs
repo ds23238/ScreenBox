@@ -217,6 +217,7 @@ public interface INavigationService
 
 public interface IResourceService
 {
+    event EventHandler? LanguageChanged;
     string CurrentLanguage { get; }
     IReadOnlyList<string> AvailableLanguages { get; }
     void SetLanguage(string? languageTag);

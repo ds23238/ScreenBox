@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Screenbox.App.Localization;
 using Screenbox.App.Services;
 using Screenbox.Core;
 using Screenbox.Core.Contexts;
@@ -54,6 +55,7 @@ public partial class App : Application
         var resources = Services.GetRequiredService<IResourceService>();
         if (!string.IsNullOrEmpty(settings.AppLanguage))
             resources.SetLanguage(settings.AppLanguage);
+        Localizer.Attach(resources);
 
         WeakReferenceMessenger.Default.Register<ThemeChangedMessage>(this, (_, m) => ApplyTheme(m.Theme));
 

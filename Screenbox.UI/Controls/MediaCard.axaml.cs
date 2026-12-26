@@ -1,7 +1,8 @@
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
-using System.IO;
+using Avalonia.Threading;
+using Screenbox.UI.Helpers;
 
 namespace Screenbox.UI.Controls;
 
@@ -32,49 +33,91 @@ public partial class MediaCard : UserControl
     public bool IsMediaActive { get => GetValue(IsMediaActiveProperty); set => SetValue(IsMediaActiveProperty, value); }
     public bool IsPlaying { get => GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
 
+    private byte[]? _lastThumbBytes;
+    private int _thumbVersion;
+
     public MediaCard()
     {
         InitializeComponent();
-        Refresh();
+        RefreshTextAndBadges();
+        UpdateThumbnail();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        Refresh();
+
+        if (change.Property == ThumbnailBytesProperty)
+        {
+            UpdateThumbnail();
+        }
+        else if (change.Property == TitleProperty ||
+                 change.Property == SubtitleProperty ||
+                 change.Property == PlaceholderIconProperty ||
+                 change.Property == IsMediaActiveProperty ||
+                 change.Property == IsPlayingProperty)
+        {
+            RefreshTextAndBadges();
+        }
     }
 
-    private void Refresh()
+    private void RefreshTextAndBadges()
     {
         if (TitleText is null) return;
         TitleText.Text = Title;
         SubtitleText.Text = Subtitle;
         SubtitleText.IsVisible = !string.IsNullOrWhiteSpace(Subtitle);
         PlaceholderGlyph.Text = PlaceholderIcon;
+        ActiveBadge.IsVisible = IsMediaActive;
+        ActiveBadgeGlyph.Text = IsPlaying ? "\uE769" : "\uE768";
+    }
 
-        if (ThumbnailBytes is { Length: > 0 } bytes)
-        {
-            try
-            {
-                using MemoryStream ms = new(bytes);
-                CoverImage.Source = new Bitmap(ms);
-                CoverImage.IsVisible = true;
-                PlaceholderGlyph.IsVisible = false;
-            }
-            catch
-            {
-                CoverImage.IsVisible = false;
-                PlaceholderGlyph.IsVisible = true;
-            }
-        }
-        else
+    private void UpdateThumbnail()
+    {
+        if (CoverImage is null) return;
+
+        byte[]? bytes = ThumbnailBytes;
+        if (ReferenceEquals(_lastThumbBytes, bytes) && (bytes is null || CoverImage.Source is not null))
+            return;
+
+        _lastThumbBytes = bytes;
+        int version = ++_thumbVersion;
+
+        if (bytes is not { Length: > 0 })
         {
             CoverImage.Source = null;
             CoverImage.IsVisible = false;
             PlaceholderGlyph.IsVisible = true;
+            return;
         }
 
-        ActiveBadge.IsVisible = IsMediaActive;
-        ActiveBadgeGlyph.Text = IsPlaying ? "\uE769" : "\uE768";
+        if (BitmapCache.TryGetCachedThumbnail(bytes, 240, out var cached) && cached is not null)
+        {
+            CoverImage.Source = cached;
+            CoverImage.IsVisible = true;
+            PlaceholderGlyph.IsVisible = false;
+            return;
+        }
+
+        CoverImage.Source = null;
+        CoverImage.IsVisible = false;
+        PlaceholderGlyph.IsVisible = true;
+
+        _ = Task.Run(() => BitmapCache.GetOrDecodeThumbnail(bytes, 240)).ContinueWith(task =>
+        {
+            var bmp = task.Result;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_thumbVersion != version || !ReferenceEquals(ThumbnailBytes, bytes))
+                    return;
+
+                if (bmp is not null)
+                {
+                    CoverImage.Source = bmp;
+                    CoverImage.IsVisible = true;
+                    PlaceholderGlyph.IsVisible = false;
+                }
+            });
+        }, TaskScheduler.Default);
     }
 }

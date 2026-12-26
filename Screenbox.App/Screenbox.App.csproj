@@ -39,7 +39,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
-    <None Include="Strings\**\*.resw" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <EmbeddedResource Include="Strings\**\*.resw"
+                      LogicalName="Screenbox.Strings.$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.').Replace('/', '.'))%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

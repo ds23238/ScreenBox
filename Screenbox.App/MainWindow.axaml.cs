@@ -41,14 +41,7 @@ public partial class MainWindow : Window
     private readonly ISingleInstanceService _singleInstance;
     private readonly IDatabaseService _database;
 
-    private readonly HomePage _homePage;
-    private readonly MusicPage _musicPage;
-    private readonly VideosPage _videosPage;
-    private readonly NetworkPage _networkPage;
-    private readonly PlaylistsPage _playlistsPage;
-    private readonly PlayQueuePage _playQueuePage;
-    private readonly SearchResultPage _searchPage;
-    private readonly SettingsPage _settingsPage;
+    private readonly Dictionary<NavigationPageKey, Control> _mountedPages = [];
 
     private bool _paneExpanded = true;
 
@@ -81,15 +74,6 @@ public partial class MainWindow : Window
         MiniPlayer.DataContext = _playerVm;
         PlayerOverlay.DataContext = _playerVm;
 
-        _homePage = new HomePage { DataContext = _homeVm };
-        _musicPage = new MusicPage { DataContext = _libraryVm };
-        _videosPage = new VideosPage { DataContext = _libraryVm };
-        _networkPage = new NetworkPage { DataContext = _libraryVm };
-        _playlistsPage = new PlaylistsPage { DataContext = _libraryVm };
-        _playQueuePage = new PlayQueuePage { DataContext = _playerVm };
-        _searchPage = new SearchResultPage { DataContext = _libraryVm };
-        _settingsPage = new SettingsPage { DataContext = _settingsVm };
-
         _navigation.Navigated += (_, args) => ShowPage(args.Page);
         _playerContext.PropertyChanged += (_, e) =>
         {
@@ -104,6 +88,29 @@ public partial class MainWindow : Window
 
         ShowPage(NavigationPageKey.Home);
         UpdatePlayerSurfaceVisibility();
+    }
+
+    private Control GetOrMountPage(NavigationPageKey page)
+    {
+        if (_mountedPages.TryGetValue(page, out var existing))
+            return existing;
+
+        Control control = page switch
+        {
+            NavigationPageKey.Home => new HomePage { DataContext = _homeVm },
+            NavigationPageKey.Music => new MusicPage { DataContext = _libraryVm },
+            NavigationPageKey.Videos => new VideosPage { DataContext = _libraryVm },
+            NavigationPageKey.Network => new NetworkPage { DataContext = _libraryVm },
+            NavigationPageKey.Playlists => new PlaylistsPage { DataContext = _libraryVm },
+            NavigationPageKey.PlayQueue => new PlayQueuePage { DataContext = _playerVm },
+            NavigationPageKey.Search => new SearchResultPage { DataContext = _libraryVm },
+            NavigationPageKey.Settings => new SettingsPage { DataContext = _settingsVm },
+            _ => new HomePage { DataContext = _homeVm }
+        };
+
+        _mountedPages[page] = control;
+        PageHost.Children.Add(control);
+        return control;
     }
 
     private void RegisterMessages()
@@ -170,18 +177,11 @@ public partial class MainWindow : Window
 
     private void ShowPage(NavigationPageKey page)
     {
-        PageHost.Content = page switch
+        Control target = GetOrMountPage(page);
+        foreach (Control child in PageHost.Children)
         {
-            NavigationPageKey.Home => _homePage,
-            NavigationPageKey.Music => _musicPage,
-            NavigationPageKey.Videos => _videosPage,
-            NavigationPageKey.Network => _networkPage,
-            NavigationPageKey.Playlists => _playlistsPage,
-            NavigationPageKey.PlayQueue => _playQueuePage,
-            NavigationPageKey.Search => _searchPage,
-            NavigationPageKey.Settings => _settingsPage,
-            _ => _homePage
-        };
+            child.IsVisible = ReferenceEquals(child, target);
+        }
 
         BackButton.IsEnabled = _navigation.CanGoBack;
         SetNavActive(NavHome, IndHome, page == NavigationPageKey.Home);
@@ -381,7 +381,7 @@ public partial class MainWindow : Window
 
         await _library.RefreshRecentAsync();
 
-        // Populate MiniPlayer with first track (without blocking on audio output)
+        // Populate MiniPlayer & Queue with tracks (without blocking on audio output)
         if (!string.IsNullOrEmpty(firstAudioPath) && File.Exists(firstAudioPath))
         {
             var trackVm = _libraryVm.VmFactory.GetOrCreate(firstAudioPath);
@@ -389,6 +389,11 @@ public partial class MainWindow : Window
             trackVm.IsPlaying = false;
             _queue.Items.Clear();
             _queue.Items.Add(new QueueItemViewModel(trackVm));
+            foreach (var name in paletteNames.Skip(1))
+            {
+                string p = Path.Combine(mediaDir, name == paletteNames[2] ? "Screenbox_Demo_Clip.mp4" : $"{name}.mp3");
+                _queue.Items.Add(new QueueItemViewModel(_libraryVm.VmFactory.GetOrCreate(p)));
+            }
             _queue.CurrentIndex = 0;
             _queue.CurrentItem = _queue.Items[0];
             _playerContext.HasActiveMedia = true;
@@ -414,8 +419,21 @@ public partial class MainWindow : Window
         await Task.Delay(700);
         SaveWindowPng(Path.Combine(outDir, "home_light.png"));
 
-        // 3. Switch back to Dark and capture PlayerPage with real decoded LibVLC video frame
+        // 3. Capture Music Player Light with Play Queue popover open (compare against reference screenshot)
+        _playerContext.IsAudioOnly = true;
+        _playerContext.Visibility = PlayerVisibilityState.Visible;
+        _playerVm.IsPlayQueueOpen = true;
+        PlayerOverlay.ForceShowOverlays();
+        await Task.Delay(800);
+        SaveWindowPng(Path.Combine(outDir, "player_audio_light.png"));
+
+        // 4. Capture Music Player Dark (queue closed)
         ((App)Application.Current!).ApplyTheme(ThemeOption.Dark);
+        _playerVm.IsPlayQueueOpen = false;
+        await Task.Delay(800);
+        SaveWindowPng(Path.Combine(outDir, "player_audio_dark.png"));
+
+        // 5. Capture PlayerPage with real decoded LibVLC video frame
         await _queue.PlayFilesAsync([videoPath], enqueueNeighbors: false, showPlayerIfVideo: true);
         _playerContext.IsAudioOnly = false;
         _playerContext.Visibility = PlayerVisibilityState.Visible;
@@ -430,7 +448,7 @@ public partial class MainWindow : Window
         PlayerOverlay.ForceShowOverlays();
         SaveWindowPng(Path.Combine(outDir, "player_video.png"));
 
-        Console.WriteLine($"SCREENSHOT_VERIFY_DONE frames={PlayerOverlay.RenderedVideoFrames} dir={outDir}");
+        Console.WriteLine($"SCREENSHOT_VERIFY_DONE lang={App.Services.GetRequiredService<IResourceService>().CurrentLanguage} frames={PlayerOverlay.RenderedVideoFrames} dir={outDir}");
         Close();
     }
 

@@ -2,13 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sbui="using:Screenbox.UI.Controls"
              xmlns:vm="using:Screenbox.Core.ViewModels"
+             xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.PlayQueuePage"
              x:DataType="vm:PlayerControlsViewModel">
   <Grid RowDefinitions="Auto,*" Margin="32,20,32,140" RowSpacing="16">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-      <TextBlock Grid.Column="0" Text="Play queue" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Add files" Command="{Binding OpenFilesCommand}" Padding="14,7" />
-      <Button Grid.Column="2" Content="Clear queue" Click="OnClearQueueClick" Padding="14,7" />
+      <TextBlock Grid.Column="0" Text="{loc:Loc PlayQueue, Fallback='Play queue'}" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="{loc:Loc AddFiles, Fallback='Add file(s)'}" Command="{Binding OpenFilesCommand}" Padding="14,7" />
+      <Button Grid.Column="2" Content="{loc:Loc Clear, Fallback='Clear'}" Click="OnClearQueueClick" Padding="14,7" />
     </Grid>
 
     <ListBox Grid.Row="1"
@@ -29,7 +30,7 @@
               <TextBlock Text="{Binding Media.AltCaption}" FontSize="12" Opacity="0.68" MaxLines="1" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <TextBlock Grid.Column="2" Text="{Binding Media.DurationText}" FontSize="12.5" Opacity="0.7" VerticalAlignment="Center" />
-            <Button Grid.Column="3" Classes="transport" Click="OnRemoveItemClick" Tag="{Binding}" ToolTip.Tip="Remove">
+            <Button Grid.Column="3" Classes="transport" Click="OnRemoveItemClick" Tag="{Binding}" ToolTip.Tip="{loc:Loc Remove, Fallback='Remove'}">
               <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xE74D;" FontSize="14" />
             </Button>
           </Grid>
@@ -39,8 +40,8 @@
 
     <sbui:ContentUnavailableView Grid.Row="1"
                                  Glyph="&#xF00A8;"
-                                 Title="Queue is empty"
-                                 Description="Open files or pick media from your library to start playing."
+                                 Title="{loc:Loc ItemsCount_None, Fallback='Queue is empty'}"
+                                 Description="{loc:Loc WelcomePanelSubtext, Fallback='Open files or pick media from your library to start playing.'}"
                                  IsVisible="{Binding !Queue.Items.Count}" />
   </Grid>
 </UserControl>

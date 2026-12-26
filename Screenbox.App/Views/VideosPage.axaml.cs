@@ -18,7 +18,7 @@ public partial class VideosPage : UserControl
             if (Vm is { } vm && string.IsNullOrEmpty(vm.CurrentFolderPath))
             {
                 string? first = vm.Library.VideoFolders.FirstOrDefault() ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (!string.IsNullOrEmpty(first)) vm.LoadFolder(first);
+                if (!string.IsNullOrEmpty(first)) _ = vm.LoadFolderAsync(first);
             }
         };
     }

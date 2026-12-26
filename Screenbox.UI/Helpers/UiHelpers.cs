@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Avalonia.Data.Converters;
 using Avalonia.Media.Imaging;
 using Screenbox.Core.Enums;
@@ -10,15 +12,82 @@ using SkiaSharp;
 namespace Screenbox.UI.Helpers;
 
 /// <summary>
+/// Weak-referenced bitmap cache keyed by source byte[] reference so switching views or cards
+/// never synchronously re-decodes large cover art bitmaps while still letting GC reclaim unused covers.
+/// </summary>
+public static class BitmapCache
+{
+    private static readonly ConditionalWeakTable<byte[], ConcurrentDictionary<int, Bitmap>> Cache = new();
+
+    public static bool TryGetCachedThumbnail(byte[]? imageBytes, int decodeWidth, out Bitmap? bitmap)
+    {
+        bitmap = null;
+        if (imageBytes is not { Length: > 0 })
+            return false;
+
+        if (Cache.TryGetValue(imageBytes, out var byWidth) && byWidth.TryGetValue(decodeWidth, out var existing))
+        {
+            bitmap = existing;
+            return true;
+        }
+
+        return false;
+    }
+
+    public static Bitmap? GetOrDecodeThumbnail(byte[]? imageBytes, int decodeWidth = 240)
+    {
+        if (imageBytes is not { Length: > 0 })
+            return null;
+
+        var byWidth = Cache.GetOrCreateValue(imageBytes);
+        if (byWidth.TryGetValue(decodeWidth, out var existing))
+            return existing;
+
+        try
+        {
+            using MemoryStream ms = new(imageBytes);
+            Bitmap decoded = Bitmap.DecodeToWidth(ms, decodeWidth);
+            return byWidth.GetOrAdd(decodeWidth, decoded);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>
 /// Produces blurred, softly tinted Avalonia bitmaps from cover art bytes using SkiaSharp
 /// for the floating MiniPlayer card and full audio player background (matching Screenbox reference screenshots).
 /// </summary>
 public static class BlurredCoverHelper
 {
-    public static Bitmap? CreateBlurredBackground(byte[]? imageBytes, bool darkTheme)
+    private static readonly ConditionalWeakTable<byte[], ConcurrentDictionary<(bool DarkTheme, bool FullWindow), Bitmap>> BlurCache = new();
+
+    public static bool TryGetCachedBlurredBackground(byte[]? imageBytes, bool darkTheme, bool fullWindow, out Bitmap? bitmap)
+    {
+        bitmap = null;
+        if (imageBytes is not { Length: > 0 })
+            return false;
+
+        if (BlurCache.TryGetValue(imageBytes, out var variants) &&
+            variants.TryGetValue((darkTheme, fullWindow), out var existing))
+        {
+            bitmap = existing;
+            return true;
+        }
+
+        return false;
+    }
+
+    public static Bitmap? CreateBlurredBackground(byte[]? imageBytes, bool darkTheme, bool fullWindow = false)
     {
         if (imageBytes is not { Length: > 0 })
             return null;
+
+        var variants = BlurCache.GetOrCreateValue(imageBytes);
+        if (variants.TryGetValue((darkTheme, fullWindow), out var existing))
+            return existing;
 
         try
         {
@@ -26,13 +95,16 @@ public static class BlurredCoverHelper
             if (src is null || src.Width <= 0 || src.Height <= 0)
                 return null;
 
-            const int w = 240;
-            const int h = 120;
+            int w = fullWindow ? 320 : 240;
+            int h = fullWindow ? 200 : 120;
+            float sigma = fullWindow ? 26f : 18f;
+            float pad = fullWindow ? 40f : 24f;
+
             using SKSurface surface = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
             SKCanvas canvas = surface.Canvas;
             canvas.Clear(darkTheme ? new SKColor(28, 28, 30) : new SKColor(240, 240, 242));
 
-            using (SKImageFilter blur = SKImageFilter.CreateBlur(18f, 18f))
+            using (SKImageFilter blur = SKImageFilter.CreateBlur(sigma, sigma))
             using (SKPaint paint = new() { IsAntialias = true, ImageFilter = blur })
             {
                 float srcAspect = (float)src.Width / src.Height;
@@ -49,14 +121,13 @@ public static class BlurredCoverHelper
                     srcRect = new SKRect(0, (src.Height - cropH) / 2f, src.Width, (src.Height + cropH) / 2f);
                 }
 
-                canvas.DrawBitmap(src, srcRect, new SKRect(-24, -24, w + 24, h + 24), paint);
+                canvas.DrawBitmap(src, srcRect, new SKRect(-pad, -pad, w + pad, h + pad), paint);
             }
 
-            // Apply subtle theme-aware scrim so foreground controls always maintain crisp contrast
-            byte overlayAlpha = darkTheme ? (byte)155 : (byte)185;
-            SKColor overlay = darkTheme
-                ? new SKColor(20, 20, 24, overlayAlpha)
-                : new SKColor(246, 246, 248, overlayAlpha);
+            // Apply frosted theme-aware tint matching upstream Screenbox AcrylicBrush
+            SKColor overlay = fullWindow
+                ? (darkTheme ? new SKColor(28, 28, 32, 138) : new SKColor(248, 248, 250, 125))
+                : (darkTheme ? new SKColor(20, 20, 24, 155) : new SKColor(246, 246, 248, 185));
             using (SKPaint scrim = new() { Color = overlay })
             {
                 canvas.DrawRect(0, 0, w, h, scrim);
@@ -65,7 +136,8 @@ public static class BlurredCoverHelper
             using SKImage snapshot = surface.Snapshot();
             using SKData encoded = snapshot.Encode(SKEncodedImageFormat.Png, 90);
             using MemoryStream ms = new(encoded.ToArray());
-            return new Bitmap(ms);
+            Bitmap result = new(ms);
+            return variants.GetOrAdd((darkTheme, fullWindow), result);
         }
         catch
         {

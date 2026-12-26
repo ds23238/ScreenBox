@@ -2,11 +2,94 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vv="using:Screenbox.VideoView"
              xmlns:vm="using:Screenbox.Core.ViewModels"
-             xmlns:enums="using:Screenbox.Core.Enums"
+             xmlns:loc="using:Screenbox.App.Localization"
              x:Class="Screenbox.App.Views.PlayerPage"
              x:DataType="vm:PlayerControlsViewModel"
-             Background="Black"
              Focusable="True">
+  <UserControl.Styles>
+    <!-- Video mode: dark scrims & crisp white text/icons -->
+    <Style Selector="UserControl.video-mode Grid#RootGrid">
+      <Setter Property="Background" Value="Black" />
+    </Style>
+    <Style Selector="UserControl.video-mode Border#TopOverlay">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#CC000000" />
+          <GradientStop Offset="1" Color="#00000000" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="UserControl.video-mode Border#BottomOverlay">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#00000000" />
+          <GradientStop Offset="1" Color="#DD000000" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="UserControl.video-mode TextBlock.player-fg">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="UserControl.video-mode TextBlock.player-fg-muted">
+      <Setter Property="Foreground" Value="#CCFFFFFF" />
+    </Style>
+    <Style Selector="UserControl.video-mode PathIcon.player-icon">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="UserControl.video-mode Button.player-bar-btn">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="UserControl.video-mode Button.player-bar-btn:pointerover">
+      <Setter Property="Background" Value="#33FFFFFF" />
+    </Style>
+
+    <!-- Audio mode: upstream frosted blur backdrop, transparent chrome, theme-aware text/icons -->
+    <Style Selector="UserControl.audio-mode Grid#RootGrid">
+      <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+    </Style>
+    <Style Selector="UserControl.audio-mode Border#TopOverlay">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="UserControl.audio-mode Border#BottomOverlay">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="UserControl.audio-mode TextBlock.player-fg">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="UserControl.audio-mode TextBlock.player-fg-muted">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="UserControl.audio-mode PathIcon.player-icon">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="UserControl.audio-mode Button.player-bar-btn">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="UserControl.audio-mode Button.player-bar-btn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.player-bar-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Button.queue-toolbar-btn">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="MinHeight" Value="32" />
+    </Style>
+    <Style Selector="Button.queue-toolbar-btn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid x:Name="RootGrid">
     <!-- Video playback surface -->
     <vv:VideoView x:Name="VideoSurface"
@@ -15,196 +98,232 @@
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Stretch" />
 
-    <!-- Audio-only artwork & blurred background (replaces Windows-only Lively) -->
-    <Grid x:Name="AudioOnlyPanel" IsVisible="False">
-      <Image x:Name="AudioBlurBackdrop" Stretch="UniformToFill" />
-      <Border Background="#99000000" />
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20" MaxWidth="520">
-        <Border Width="280" Height="280" CornerRadius="14" ClipToBounds="True"
-                HorizontalAlignment="Center"
-                Background="#33FFFFFF"
-                BoxShadow="0 16 48 0 #99000000">
-          <Grid>
-            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
-                       Text="&#xE8D6;"
-                       FontSize="96"
-                       Opacity="0.6"
-                       Foreground="White"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
-            <Image x:Name="AudioCoverImage" Stretch="UniformToFill" IsVisible="False" />
-          </Grid>
-        </Border>
-        <StackPanel Spacing="4" HorizontalAlignment="Center">
-          <TextBlock Text="{Binding Title}"
-                     FontSize="26"
-                     FontWeight="Bold"
-                     Foreground="White"
-                     HorizontalAlignment="Center"
-                     TextAlignment="Center"
-                     TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Subtitle}"
-                     FontSize="15"
-                     Foreground="#CCFFFFFF"
-                     HorizontalAlignment="Center"
-                     TextAlignment="Center" />
-        </StackPanel>
-      </StackPanel>
-    </Grid>
+    <!-- Full-window frosted blurred artwork backdrop (audio mode, matching upstream Screenbox) -->
+    <Border x:Name="AudioBackdropLayer"
+            IsHitTestVisible="False"
+            IsVisible="False" />
 
-    <!-- Top gradient overlay (matching PC-HeroPlayerPageVideo_Dark.png) -->
+    <!-- Bottom-left Album Artwork Card (matches upstream PlayerPage.xaml & reference screenshot) -->
+    <Border x:Name="AlbumArtPanel"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Margin="28,0,0,108"
+            Width="248"
+            Height="248"
+            CornerRadius="8"
+            ClipToBounds="True"
+            IsVisible="False"
+            IsHitTestVisible="False"
+            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}"
+            BorderThickness="1"
+            BoxShadow="0 12 36 0 #55000000">
+      <Grid>
+        <TextBlock x:Name="AlbumArtGlyph"
+                   FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                   Text="&#xE8D6;"
+                   FontSize="76"
+                   Opacity="0.45"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+        <Image x:Name="AudioCoverImage"
+               Stretch="UniformToFill"
+               IsVisible="False" />
+      </Grid>
+    </Border>
+
+    <!-- Top bar overlay -->
     <Border x:Name="TopOverlay"
             VerticalAlignment="Top"
-            Height="92"
-            Padding="16,12,16,20">
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Offset="0" Color="#CC000000" />
-          <GradientStop Offset="1" Color="#00000000" />
-        </LinearGradientBrush>
-      </Border.Background>
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" VerticalAlignment="Top">
-        <Button Grid.Column="0" Classes="player-overlay" Command="{Binding MinimizePlayerCommand}" ToolTip.Tip="Back (Esc)">
-          <PathIcon Data="{StaticResource IconChevronDown}" Width="16" Height="16" Foreground="White" />
+            MinHeight="72"
+            Padding="14,12,16,12">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6" VerticalAlignment="Top">
+        <Button Grid.Column="0"
+                Classes="player-bar-btn"
+                Width="40"
+                Height="40"
+                Command="{Binding MinimizePlayerCommand}"
+                ToolTip.Tip="{loc:Loc MinimizeImmersiveView, Fallback='Back (Esc)'}">
+          <PathIcon Classes="player-icon" Data="{StaticResource IconChevronDown}" Width="16" Height="16" />
         </Button>
-        <Button Grid.Column="1" Classes="player-overlay" Command="{Binding TogglePlayQueueCommand}" ToolTip.Tip="Play queue">
-          <PathIcon Data="{StaticResource IconQueue}" Width="16" Height="16" Foreground="White" />
+
+        <Button Grid.Column="1"
+                Classes="player-bar-btn"
+                Width="40"
+                Height="40"
+                Command="{Binding TogglePlayQueueCommand}"
+                ToolTip.Tip="{loc:Loc PlayQueue, Fallback='Play queue'}">
+          <PathIcon Classes="player-icon" Data="{StaticResource IconQueue}" Width="16" Height="16" />
         </Button>
-        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0,0,0">
-          <TextBlock Text="{Binding Title}"
+
+        <StackPanel Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Margin="8,0,0,0"
+                    Spacing="1"
+                    IsHitTestVisible="False">
+          <TextBlock Classes="player-fg"
+                     Text="{Binding Title}"
                      FontSize="18"
                      FontWeight="SemiBold"
-                     Foreground="White"
                      MaxLines="1"
                      TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding FileName}"
-                     FontSize="12"
-                     Foreground="#CCFFFFFF"
+          <TextBlock x:Name="TopSubtitleText"
+                     Classes="player-fg-muted"
+                     Text="{Binding Subtitle}"
+                     FontSize="12.5"
                      MaxLines="1"
                      TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <!-- Bottom gradient overlay (matching PC-HeroPlayerPageVideo_Dark.png) -->
+    <!-- Bottom bar overlay -->
     <Border x:Name="BottomOverlay"
             VerticalAlignment="Bottom"
-            Padding="20,40,20,16">
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Offset="0" Color="#00000000" />
-          <GradientStop Offset="1" Color="#DD000000" />
-        </LinearGradientBrush>
-      </Border.Background>
+            Padding="20,24,20,14">
       <StackPanel Spacing="6">
         <Slider x:Name="PlayerSeekSlider"
                 Minimum="0"
                 Maximum="{Binding DurationSeconds}"
                 Value="{Binding PositionSeconds, Mode=TwoWay}"
-                Foreground="#B4A0FF"
                 HorizontalAlignment="Stretch" />
 
         <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-          <Button Grid.Column="0" Classes="player-overlay" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play/Pause (Space)">
-            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+          <Button Grid.Column="0"
+                  Classes="player-bar-btn"
+                  Command="{Binding PlayPauseCommand}"
+                  ToolTip.Tip="{loc:Loc PlayPause, Fallback='Play/Pause (Space)'}">
+            <TextBlock Classes="player-fg"
+                       FontFamily="{DynamicResource ScreenboxSymbolFont}"
                        Text="{Binding IsPlaying, Converter={StaticResource PlayPauseGlyphConverter}}"
-                       FontSize="18" Foreground="White" />
+                       FontSize="18" />
           </Button>
-          <Button Grid.Column="1" Classes="player-overlay" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous">
-            <PathIcon Data="{StaticResource IconPrev}" Width="16" Height="16" Foreground="White" />
+          <Button Grid.Column="1"
+                  Classes="player-bar-btn"
+                  Command="{Binding PreviousCommand}"
+                  ToolTip.Tip="{loc:Loc Previous, Fallback='Previous'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconPrev}" Width="15" Height="15" />
           </Button>
-          <Button Grid.Column="2" Classes="player-overlay" Command="{Binding NextCommand}" ToolTip.Tip="Next">
-            <PathIcon Data="{StaticResource IconNext}" Width="16" Height="16" Foreground="White" />
+          <Button Grid.Column="2"
+                  Classes="player-bar-btn"
+                  Command="{Binding NextCommand}"
+                  ToolTip.Tip="{loc:Loc Next, Fallback='Next'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconNext}" Width="15" Height="15" />
           </Button>
           <TextBlock Grid.Column="3"
+                     Classes="player-fg-muted"
                      Text="{Binding TimeSummaryText}"
-                     FontSize="13"
-                     Foreground="White"
+                     FontSize="12.5"
                      VerticalAlignment="Center"
-                     Margin="12,0,0,0" />
+                     Margin="10,0,0,0" />
 
           <!-- Volume -->
-          <Button Grid.Column="5" Classes="player-overlay" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
-            <PathIcon x:Name="OverlayVolumeIcon" Data="{StaticResource IconVolume}" Width="16" Height="16" Foreground="White" />
+          <Button Grid.Column="5"
+                  Classes="player-bar-btn"
+                  Command="{Binding ToggleMuteCommand}"
+                  ToolTip.Tip="{loc:Loc MuteToggle_Variant0, Fallback='Mute (M)'}">
+            <PathIcon x:Name="OverlayVolumeIcon" Classes="player-icon" Data="{StaticResource IconVolume}" Width="15" Height="15" />
           </Button>
           <Slider Grid.Column="6"
                   Minimum="0"
                   Maximum="1.5"
                   Value="{Binding Volume, Mode=TwoWay}"
-                  Width="110"
+                  Width="104"
                   VerticalAlignment="Center"
-                  Margin="2,0,10,0" />
+                  Margin="2,0,8,0" />
 
           <!-- Shuffle -->
-          <Button Grid.Column="7" Classes="player-overlay" Command="{Binding ToggleShuffleCommand}" ToolTip.Tip="Shuffle">
-            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+          <Button Grid.Column="7"
+                  Classes="player-bar-btn"
+                  Command="{Binding ToggleShuffleCommand}"
+                  ToolTip.Tip="{loc:Loc ShuffleAndPlay, Fallback='Shuffle'}">
+            <TextBlock Classes="player-fg"
+                       FontFamily="{DynamicResource ScreenboxSymbolFont}"
                        Text="{Binding IsShuffleEnabled, Converter={StaticResource ShuffleGlyphConverter}}"
-                       FontSize="16" Foreground="White" />
+                       FontSize="15" />
           </Button>
 
           <!-- Repeat -->
-          <Button Grid.Column="8" Classes="player-overlay" Command="{Binding CycleRepeatCommand}" ToolTip.Tip="Repeat">
-            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+          <Button Grid.Column="8"
+                  Classes="player-bar-btn"
+                  Command="{Binding CycleRepeatCommand}"
+                  ToolTip.Tip="{loc:Loc Loop, Fallback='Repeat'}">
+            <TextBlock Classes="player-fg"
+                       FontFamily="{DynamicResource ScreenboxSymbolFont}"
                        Text="{Binding RepeatMode, Converter={StaticResource RepeatGlyphConverter}}"
-                       FontSize="16" Foreground="White" />
+                       FontSize="15" />
           </Button>
 
           <!-- Audio & Subtitles Flyout -->
-          <Button Grid.Column="9" Classes="player-overlay" ToolTip.Tip="Audio &amp; Subtitles">
-            <PathIcon Data="{StaticResource IconSubtitles}" Width="16" Height="16" Foreground="White" />
+          <Button Grid.Column="9"
+                  Classes="player-bar-btn"
+                  ToolTip.Tip="{loc:Loc AudioAndCaption, Fallback='Audio &amp; Subtitles'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconSubtitles}" Width="15" Height="15" />
             <Button.Flyout>
               <Flyout Placement="TopEdgeAlignedRight">
                 <StackPanel Spacing="10" MinWidth="260" Margin="4">
-                  <TextBlock Text="Audio tracks" FontWeight="SemiBold" />
+                  <TextBlock Text="{loc:Loc AudioOptions, Fallback='Audio tracks'}" FontWeight="SemiBold" />
                   <ListBox x:Name="AudioTrackList" ItemsSource="{Binding AudioTracks}" MaxHeight="120" SelectionChanged="OnAudioTrackSelected" />
-                  <TextBlock Text="Subtitle tracks" FontWeight="SemiBold" Margin="0,6,0,0" />
+                  <TextBlock Text="{loc:Loc SubtitleOptions, Fallback='Subtitle tracks'}" FontWeight="SemiBold" Margin="0,6,0,0" />
                   <ListBox x:Name="SubtitleTrackList" ItemsSource="{Binding SubtitleTracks}" MaxHeight="120" SelectionChanged="OnSubtitleTrackSelected" />
-                  <Button Content="Disable subtitles" Click="OnDisableSubtitlesClick" HorizontalAlignment="Stretch" />
-                  <Button Content="Add subtitle file..." Command="{Binding AddSubtitleFileCommand}" HorizontalAlignment="Stretch" />
+                  <Button Content="{loc:Loc Disable, Fallback='Disable'}" Click="OnDisableSubtitlesClick" HorizontalAlignment="Stretch" />
+                  <Button Content="{loc:Loc AddFiles, Fallback='Add subtitle file...'}" Command="{Binding AddSubtitleFileCommand}" HorizontalAlignment="Stretch" />
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
 
           <!-- Compact / PiP -->
-          <Button Grid.Column="10" Classes="player-overlay" Command="{Binding ToggleCompactOverlayCommand}" ToolTip.Tip="Compact overlay">
-            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}" Text="&#xEE47;" FontSize="16" Foreground="White" />
+          <Button Grid.Column="10"
+                  Classes="player-bar-btn"
+                  Command="{Binding ToggleCompactOverlayCommand}"
+                  ToolTip.Tip="{loc:Loc CompactOverlayToggle_Variant0, Fallback='Compact overlay'}">
+            <TextBlock Classes="player-fg"
+                       FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                       Text="&#xEE47;"
+                       FontSize="15" />
           </Button>
 
           <!-- Fullscreen -->
-          <Button Grid.Column="11" Classes="player-overlay" Command="{Binding ToggleFullScreenCommand}" ToolTip.Tip="Fullscreen (F)">
-            <PathIcon Data="{StaticResource IconFullScreen}" Width="15" Height="15" Foreground="White" />
+          <Button Grid.Column="11"
+                  Classes="player-bar-btn"
+                  Command="{Binding ToggleFullScreenCommand}"
+                  ToolTip.Tip="{loc:Loc FullscreenToggle_Variant0, Fallback='Fullscreen (F)'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconFullScreen}" Width="14" Height="14" />
           </Button>
 
-          <!-- More menu (matches PC-HeroPlayerPageVideo_Dark.png) -->
-          <Button Grid.Column="12" Classes="player-overlay" ToolTip.Tip="More options">
-            <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" Foreground="White" />
+          <!-- More menu -->
+          <Button Grid.Column="12"
+                  Classes="player-bar-btn"
+                  ToolTip.Tip="{loc:Loc More, Fallback='More options'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconMore}" Width="15" Height="15" />
             <Button.Flyout>
               <MenuFlyout Placement="TopEdgeAlignedRight">
-                <MenuItem Header="Open files" InputGesture="Ctrl+O" Command="{Binding OpenFilesCommand}" />
-                <MenuItem Header="Properties" InputGesture="Ctrl+I" Command="{Binding ShowPropertiesCommand}" />
-                <MenuItem Header="Open in file manager" Command="{Binding OpenInFileManagerCommand}" />
+                <MenuItem Header="{loc:Loc OpenFiles, Fallback='Open files'}" InputGesture="Ctrl+O" Command="{Binding OpenFilesCommand}" />
+                <MenuItem Header="{loc:Loc Properties, Fallback='Properties'}" InputGesture="Ctrl+I" Command="{Binding ShowPropertiesCommand}" />
+                <MenuItem Header="{loc:Loc OpenInFileExplorer, Fallback='Open in file manager'}" Command="{Binding OpenInFileManagerCommand}" />
                 <Separator />
-                <MenuItem Header="Playback speed">
+                <MenuItem Header="{loc:Loc PlaybackSpeed, Fallback='Playback speed'}">
                   <MenuItem Header="0.5×" Click="OnSpeedClick" Tag="0.5" />
                   <MenuItem Header="0.75×" Click="OnSpeedClick" Tag="0.75" />
-                  <MenuItem Header="1.0× (Normal)" Click="OnSpeedClick" Tag="1.0" />
+                  <MenuItem Header="1.0×" Click="OnSpeedClick" Tag="1.0" />
                   <MenuItem Header="1.25×" Click="OnSpeedClick" Tag="1.25" />
                   <MenuItem Header="1.5×" Click="OnSpeedClick" Tag="1.5" />
                   <MenuItem Header="2.0×" Click="OnSpeedClick" Tag="2.0" />
                 </MenuItem>
-                <MenuItem Header="Save current frame" Command="{Binding SaveSnapshotCommand}" />
-                <MenuItem Header="Cast" InputGesture="Ctrl+K" Command="{Binding StartCastDiscoveryCommand}" />
-                <MenuItem Header="Aspect ratio">
+                <MenuItem Header="{loc:Loc SaveCurrentFrame, Fallback='Save current frame'}" Command="{Binding SaveSnapshotCommand}" />
+                <MenuItem Header="{loc:Loc Cast, Fallback='Cast'}" InputGesture="Ctrl+K" Command="{Binding StartCastDiscoveryCommand}" />
+                <MenuItem Header="{loc:Loc AspectRatio, Fallback='Aspect ratio'}">
                   <MenuItem Header="Auto" Click="OnAspectClick" Tag="Auto" />
-                  <MenuItem Header="Fit" Click="OnAspectClick" Tag="Fit" />
-                  <MenuItem Header="Fill" Click="OnAspectClick" Tag="Fill" />
+                  <MenuItem Header="{loc:Loc Fit, Fallback='Fit'}" Click="OnAspectClick" Tag="Fit" />
+                  <MenuItem Header="{loc:Loc Fill, Fallback='Fill'}" Click="OnAspectClick" Tag="Fill" />
                   <MenuItem Header="16:9" Click="OnAspectClick" Tag="Ratio16x9" />
                   <MenuItem Header="4:3" Click="OnAspectClick" Tag="Ratio4x3" />
                   <MenuItem Header="21:9" Click="OnAspectClick" Tag="Ratio21x9" />
                   <MenuItem Header="1:1" Click="OnAspectClick" Tag="Ratio1x1" />
                 </MenuItem>
-                <MenuItem Header="Transform">
+                <MenuItem Header="{loc:Loc VideoSettings, Fallback='Transform'}">
                   <MenuItem Header="Normal" Click="OnTransformClick" Tag="None" />
                   <MenuItem Header="Rotate 90°" Click="OnTransformClick" Tag="Rotate90" />
                   <MenuItem Header="Rotate 180°" Click="OnTransformClick" Tag="Rotate180" />
@@ -219,34 +338,105 @@
       </StackPanel>
     </Border>
 
-    <!-- Slide-over Play Queue Drawer -->
+    <!-- Floating Play Queue Popover (matches upstream PlayQueueControl flyout in reference screenshot) -->
     <Border x:Name="QueueDrawer"
             HorizontalAlignment="Left"
-            VerticalAlignment="Stretch"
-            Width="320"
-            Margin="12,72,0,108"
-            CornerRadius="10"
-            Background="#EE1E1E22"
-            BorderBrush="#33FFFFFF"
+            VerticalAlignment="Top"
+            Width="390"
+            MaxHeight="480"
+            Margin="18,62,0,0"
+            Padding="12,12,12,10"
+            CornerRadius="8"
+            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
             BorderThickness="1"
+            BoxShadow="0 16 40 0 #44000000"
             IsVisible="{Binding IsPlayQueueOpen}">
-      <Grid RowDefinitions="Auto,*" Margin="12">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-          <TextBlock Text="Play queue" FontSize="16" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="player-overlay" Command="{Binding TogglePlayQueueCommand}">
-            <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" Foreground="White" />
+      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <!-- Popover Toolbar: Add file(s), Clear, Close -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+          <Button Grid.Column="0"
+                  Classes="queue-toolbar-btn"
+                  Command="{Binding OpenFilesCommand}"
+                  ToolTip.Tip="{loc:Loc AddFiles, Fallback='Add file(s)'}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                         Text="&#xE838;"
+                         FontSize="14"
+                         VerticalAlignment="Center" />
+              <TextBlock Text="{loc:Loc AddFiles, Fallback='Add file(s)'}"
+                         FontSize="13"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="1"
+                  Classes="queue-toolbar-btn"
+                  Click="OnClearQueueClick"
+                  Padding="8,6"
+                  ToolTip.Tip="{loc:Loc Clear, Fallback='Clear'}">
+            <TextBlock FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                       Text="&#xE74D;"
+                       FontSize="14"
+                       VerticalAlignment="Center" />
+          </Button>
+
+          <Button Grid.Column="3"
+                  Classes="player-bar-btn"
+                  MinWidth="32"
+                  MinHeight="32"
+                  Padding="6"
+                  Command="{Binding TogglePlayQueueCommand}"
+                  ToolTip.Tip="{loc:Loc Close, Fallback='Close'}">
+            <PathIcon Classes="player-icon" Data="{StaticResource IconClose}" Width="11" Height="11" />
           </Button>
         </Grid>
+
+        <!-- Single-row Queue Item List -->
         <ListBox Grid.Row="1"
+                 x:Name="QueueListBox"
                  ItemsSource="{Binding Queue.Items}"
                  Background="Transparent"
+                 MaxHeight="400"
                  DoubleTapped="OnQueueItemDoubleTapped">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Padding" Value="10,7" />
+              <Setter Property="Margin" Value="0,1" />
+              <Setter Property="CornerRadius" Value="5" />
+            </Style>
+          </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:QueueItemViewModel">
-              <StackPanel Margin="4" Spacing="2">
-                <TextBlock Text="{Binding Media.Title}" Foreground="White" FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Media.AltCaption}" Foreground="#AAFFFFFF" FontSize="11.5" MaxLines="1" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
+              <Grid ColumnDefinitions="18,22,*,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0"
+                           FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                           Text="&#xE768;"
+                           FontSize="11"
+                           Opacity="0.85"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding IsMediaActive}" />
+                <TextBlock Grid.Column="1"
+                           FontFamily="{DynamicResource ScreenboxSymbolFont}"
+                           Text="{Binding Media.MediaType, Converter={StaticResource MediaTypeGlyphConverter}}"
+                           FontSize="14"
+                           Opacity="0.72"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Media.Title}"
+                           FontSize="13"
+                           MaxLines="1"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding Media.DurationText}"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="8,0,0,0" />
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
